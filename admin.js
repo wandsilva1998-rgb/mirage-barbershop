@@ -1,0 +1,248 @@
+(() => {
+  const $ = s => document.querySelector(s);
+  const CATS = {
+    custo: ['Produtos e lâminas', 'Aluguel', 'Energia/água/internet', 'Comissão', 'Manutenção', 'Marketing', 'Outros'],
+    ganho: ['Venda de produto', 'Gorjeta', 'Outros']
+  };
+
+  /* ---------- Login (Supabase Auth) ---------- */
+  async function show(session) {
+    const on = !!session;
+    $('#login').hidden = on; $('#panel').hidden = !on;
+    if (on) await init();
+  }
+  $('#loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button'); $('#loginErr').textContent = '';
+    try {
+      need(); btn.disabled = true; btn.textContent = 'Entrando…';
+      const r = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#pass').value });
+      if (r.error) throw r.error;
+      await show(r.data.session);
+    } catch (err) { $('#loginErr').textContent = errMsg(err); }
+    finally { btn.disabled = false; btn.textContent = 'Entrar'; }
+  });
+  $('#logout').addEventListener('click', async () => { if (sb) await sb.auth.signOut(); location.reload(); });
+
+  /* Ações com tratamento de erro */
+  async function act(fn) {
+    try { await fn(); } catch (e) { toast(errMsg(e)); }
+    renderAgenda(); if (!$('#tab-fin').hidden) renderFin();
+  }
+  function toast(msg) {
+    let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'alert'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3500);
+  }
+
+  /* ---------- Abas ---------- */
+  document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+    $('#tab-agenda').hidden = b.dataset.tab !== 'agenda';
+    $('#tab-fin').hidden = b.dataset.tab !== 'fin';
+    if (b.dataset.tab === 'fin') renderFin(); else renderAgenda();
+  }));
+
+  /* =================== AGENDA =================== */
+  let agDate = U.iso(new Date());
+  const STATUS = { agendado: 'Agendado', concluido: 'Concluído', faltou: 'Faltou', cancelado: 'Cancelado' };
+
+  function renderAgenda() {
+    $('#agDate').textContent = U.longDate(agDate);
+    const list = DB.bookings().filter(b => b.date === agDate).sort((a, b) => a.time.localeCompare(b.time));
+    const active = list.filter(b => b.status !== 'cancelado');
+    const done = list.filter(b => b.status === 'concluido');
+    $('#kCount').textContent = active.length;
+    $('#kDone').textContent = U.money(done.reduce((s, b) => s + b.price, 0));
+    $('#kExp').textContent = U.money(active.filter(b => b.status !== 'faltou').reduce((s, b) => s + b.price, 0));
+
+    $('#agList').innerHTML = list.length ? list.map(b => {
+      const s = U.svc(b.service), ph = b.phone || '';
+      return `<li class="appt ${b.status}">
+        <span class="t">${b.time}</span>
+        <div class="who"><b>${U.esc(b.name)}${b.status !== 'agendado' ? `<span class="tag ${b.status}">${STATUS[b.status]}</span>` : ''}</b>
+          <small>${s ? s.name : b.service}${ph ? ` · <a href="https://wa.me/55${ph}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</small></div>
+        <span class="p">${U.money(b.price)}</span>
+        <div class="ops">${b.status === 'agendado'
+          ? `<button class="ok" data-act="concluido" data-id="${b.id}">Concluir</button>
+             <button data-act="faltou" data-id="${b.id}">Faltou</button>
+             <button data-act="cancelado" data-id="${b.id}">Cancelar</button>`
+          : `<button data-act="agendado" data-id="${b.id}">Desfazer</button>`}</div>
+      </li>`;
+    }).join('') : '<li class="empty">Nenhum agendamento neste dia.</li>';
+    fillManual(); renderBlocks();
+  }
+
+  /* Bloqueio de horários */
+  function daySlots() {
+    const h = CONFIG.hours[U.parse(agDate).getDay()]; if (!h) return [];
+    const out = []; for (let m = U.toMin(h[0]); m < U.toMin(h[1]); m += CONFIG.slotMinutes) out.push(m); return out;
+  }
+  function bookedAt(m) {
+    return DB.bookings().some(b => b.date === agDate && b.status !== 'cancelado' &&
+      m >= U.toMin(b.time) && m < U.toMin(b.time) + (U.svc(b.service)?.minutes || CONFIG.slotMinutes));
+  }
+  function renderBlocks() {
+    const slots = daySlots(), blk = DB.blocks().filter(b => b.date === agDate).map(b => b.time);
+    if (!slots.length) { $('#blockGrid').innerHTML = '<p class="muted">Barbearia fechada neste dia.</p>'; return; }
+    $('#blockGrid').innerHTML = slots.map(m => {
+      const t = U.toTime(m), bk = bookedAt(m), isB = blk.includes(t);
+      return `<button class="bslot ${bk ? 'bkd' : isB ? 'blk' : ''}" data-t="${t}" ${bk ? 'disabled' : ''}
+        aria-pressed="${isB}" aria-label="${t} ${bk ? 'com cliente' : isB ? 'bloqueado' : 'livre'}">${t}</button>`;
+    }).join('');
+  }
+  $('#blockGrid').addEventListener('click', e => {
+    const b = e.target.closest('.bslot:not([disabled])'); if (!b) return;
+    const t = b.dataset.t, ex = DB.blocks().find(x => x.date === agDate && x.time === t);
+    b.disabled = true;
+    act(() => ex ? DB.removeBlocks([ex.id]) : DB.addBlocks([{ date: agDate, time: t }]));
+  });
+  $('#blockDay').addEventListener('click', () => {
+    const has = DB.blocks().filter(x => x.date === agDate).map(x => x.time);
+    const add = daySlots().filter(m => !bookedAt(m) && !has.includes(U.toTime(m))).map(m => ({ date: agDate, time: U.toTime(m) }));
+    act(() => DB.addBlocks(add));
+  });
+  $('#unblockDay').addEventListener('click', () => {
+    act(() => DB.removeBlocks(DB.blocks().filter(x => x.date === agDate).map(x => x.id)));
+  });
+
+  $('#agList').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    act(() => DB.setStatus(b.dataset.id, b.dataset.act));
+  });
+  document.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => {
+    const d = U.parse(agDate); d.setDate(d.getDate() + +b.dataset.shift); agDate = U.iso(d); renderAgenda();
+  }));
+  $('#agToday').addEventListener('click', () => { agDate = U.iso(new Date()); renderAgenda(); });
+
+  /* Encaixe manual */
+  function fillManual() {
+    const f = $('#manualForm'), h = CONFIG.hours[U.parse(agDate).getDay()] || ['08:00', '20:00'];
+    const busy = busyRanges(agDate); let opts = '';
+    for (let m = U.toMin(h[0]); m < U.toMin(h[1]); m += CONFIG.slotMinutes)
+      if (!busy.some(([s, e]) => m >= s && m < e)) opts += `<option>${U.toTime(m)}</option>`;
+    f.time.innerHTML = opts || '<option value="">Sem horários</option>';
+    f.service.innerHTML = CONFIG.services.map(s => `<option value="${s.id}">${s.name} — ${U.money(s.price)}</option>`).join('');
+  }
+  $('#manualForm').addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target;
+    if (!f.time.value || f.name.value.trim().length < 2) return $('#manualErr').textContent = 'Preencha horário e nome.';
+    const s = U.svc(f.service.value);
+    const row = { date: agDate, time: f.time.value, service: s.id, price: s.price, name: f.name.value.trim(),
+                  phone: f.phone.value.replace(/\D/g, ''), manual: true };
+    $('#manualErr').textContent = '';
+    act(async () => { await DB.addBooking(row); f.reset(); });
+  });
+
+  /* =================== FINANCEIRO =================== */
+  let period = 'day', ref = new Date(); ref.setHours(0, 0, 0, 0);
+  let kind = 'custo';
+
+  function range() {
+    const s = new Date(ref), e = new Date(ref);
+    if (period === 'week') { const dow = (s.getDay() + 6) % 7; s.setDate(s.getDate() - dow); e.setTime(s.getTime()); e.setDate(s.getDate() + 6); }
+    if (period === 'month') { s.setDate(1); e.setMonth(e.getMonth() + 1, 0); }
+    return [U.iso(s), U.iso(e), s, e];
+  }
+  function label([, , s, e]) {
+    if (period === 'day') return U.longDate(U.iso(s));
+    if (period === 'month') return `${U.months[s.getMonth()]} ${s.getFullYear()}`;
+    return `${s.getDate()}/${U.pad(s.getMonth() + 1)} – ${e.getDate()}/${U.pad(e.getMonth() + 1)}`;
+  }
+
+  function renderFin() {
+    const r = range(), [a, b] = r, inR = d => d >= a && d <= b;
+    $('#finLabel').textContent = label(r);
+    const services = DB.bookings().filter(x => x.status === 'concluido' && inR(x.date));
+    const extras = DB.extras().filter(x => inR(x.date));
+    const costs = DB.costs().filter(x => inR(x.date));
+    const gIn = services.reduce((s, x) => s + x.price, 0) + extras.reduce((s, x) => s + x.value, 0);
+    const gOut = costs.reduce((s, x) => s + x.value, 0);
+
+    $('#fIn').textContent = U.money(gIn); $('#fOut').textContent = U.money(gOut);
+    $('#fNet').textContent = U.money(gIn - gOut); $('#fQty').textContent = services.length;
+    $('#fBar').style.width = (gIn + gOut ? (gIn / (gIn + gOut)) * 100 : 0) + '%';
+
+    /* Gráfico de ganhos por dia (semana/mês) */
+    if (period === 'day') $('#chart').innerHTML = '';
+    else {
+      const days = []; for (let d = new Date(r[2]); d <= r[3]; d.setDate(d.getDate() + 1)) days.push(U.iso(d));
+      const val = days.map(d => services.filter(x => x.date === d).reduce((s, x) => s + x.price, 0) + extras.filter(x => x.date === d).reduce((s, x) => s + x.value, 0));
+      const max = Math.max(...val, 1);
+      $('#chart').innerHTML = days.map((d, i) => `<div title="${d}: ${U.money(val[i])}"><i style="height:${(val[i] / max) * 100}%"></i>
+        <small>${period === 'week' ? U.wd[U.parse(d).getDay()] : (i % 5 === 0 ? U.parse(d).getDate() : '')}</small></div>`).join('');
+    }
+
+    /* Lista combinada */
+    const rows = [
+      ...services.map(x => ({ date: x.date, t: x.time, title: `${U.svc(x.service)?.name || x.service} · ${x.name}`, cat: 'Atendimento', v: x.price, pos: true })),
+      ...extras.map(x => ({ date: x.date, t: '', title: x.desc, cat: x.cat, v: x.value, pos: true, id: x.id, kind: 'ganho' })),
+      ...costs.map(x => ({ date: x.date, t: '', title: x.desc, cat: x.cat, v: x.value, pos: false, id: x.id, kind: 'custo' }))
+    ].sort((p, q) => (q.date + q.t).localeCompare(p.date + p.t));
+
+    $('#finList').innerHTML = rows.length ? rows.map(x => `<li class="entry">
+      <div><b>${U.esc(x.title)}</b><small>${U.parse(x.date).getDate()}/${U.pad(U.parse(x.date).getMonth() + 1)} · ${U.esc(x.cat)}</small></div>
+      <span><span class="v ${x.pos ? 'pos' : 'neg'}">${x.pos ? '+' : '−'} ${U.money(x.v)}</span>
+      ${x.id ? `<button class="del" aria-label="Excluir lançamento" data-del="${x.id}" data-kind="${x.kind}">×</button>` : ''}</span>
+    </li>`).join('') : '<li class="empty">Sem lançamentos neste período.</li>';
+  }
+
+  document.querySelectorAll('[data-period]').forEach(b => b.addEventListener('click', () => {
+    period = b.dataset.period;
+    document.querySelectorAll('[data-period]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderFin();
+  }));
+  document.querySelectorAll('[data-fshift]').forEach(b => b.addEventListener('click', () => {
+    const n = +b.dataset.fshift;
+    if (period === 'day') ref.setDate(ref.getDate() + n);
+    else if (period === 'week') ref.setDate(ref.getDate() + 7 * n);
+    else ref.setMonth(ref.getMonth() + n, 1);
+    renderFin();
+  }));
+
+  /* Lançamentos */
+  function setKind(k) {
+    kind = k;
+    document.querySelectorAll('[data-kind]').forEach(x => x.tagName === 'BUTTON' && x.closest('#entryForm') && x.setAttribute('aria-pressed', x.dataset.kind === k));
+    $('#entryForm').cat.innerHTML = CATS[k].map(c => `<option>${c}</option>`).join('');
+  }
+  $('#entryForm').addEventListener('click', e => { const b = e.target.closest('button[data-kind]'); if (b) setKind(b.dataset.kind); });
+  $('#entryForm').addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target;
+    const value = parseFloat(f.value.value.replace(/\./g, '').replace(',', '.'));
+    if (!f.desc.value.trim()) return $('#entryErr').textContent = 'Informe a descrição.';
+    if (!(value > 0)) return $('#entryErr').textContent = 'Informe um valor válido.';
+    if (!f.date.value) return $('#entryErr').textContent = 'Informe a data.';
+    const item = { date: f.date.value, desc: f.desc.value.trim(), cat: f.cat.value, value };
+    $('#entryErr').textContent = '';
+    act(async () => { await DB.addEntry(kind, item); f.desc.value = ''; f.value.value = ''; });
+  });
+  $('#finList').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    act(() => DB.deleteEntry(b.dataset.del));
+  });
+
+  let started = false;
+  async function init() {
+    if (started) return; started = true;
+    $('#entryForm').date.value = U.iso(new Date());
+    setKind('custo');
+    $('#agList').innerHTML = '<li class="empty">Carregando…</li>';
+    try { await DB.loadServices(); await DB.loadAdmin(); }
+    catch (e) { toast(errMsg(e) + ' Verifique se seu usuário foi liberado como dono (README, passo 4).'); }
+    renderAgenda();
+
+    /* Tempo real: novos agendamentos aparecem sozinhos */
+    let t;
+    sb.channel('bookings').on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
+      clearTimeout(t); t = setTimeout(async () => {
+        try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); } catch {}
+      }, 400);
+    }).subscribe(st => $('#live').classList.toggle('on', st === 'SUBSCRIBED'));
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden) return;
+      try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); } catch {}
+    });
+  }
+
+  if (!sb) { $('#loginErr').textContent = errMsg(new Error('NAO_CONFIGURADO')); }
+  else sb.auth.getSession().then(r => show(r.data.session));
+})();

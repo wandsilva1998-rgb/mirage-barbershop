@@ -1,0 +1,131 @@
+/* =========================================================
+   1) CONEXÃO COM O SUPABASE — cole aqui os dados do seu projeto
+      (Supabase > Project Settings > API). A "anon public key"
+      é pública por natureza; a segurança fica nas regras do banco.
+   ========================================================= */
+const SUPABASE_URL = 'https://uqjypjgtjasznfppjwyv.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_fWfEMy4aI1NnV85_fWqQUg_Tal3ZJvS';
+
+/* =========================================================
+   2) HORÁRIOS DE FUNCIONAMENTO
+   Preços e serviços: edite na tabela "services" do Supabase.
+   ========================================================= */
+const CONFIG = {
+  services: [ // usado só até carregar do banco
+    { id: 'corte',       name: 'Corte',         desc: 'Máquina e tesoura, acabamento na navalha', price: 45, minutes: 40 },
+    { id: 'barba',       name: 'Barba',         desc: 'Toalha quente, navalha e hidratação',      price: 35, minutes: 30 },
+    { id: 'corte-barba', name: 'Corte + Barba', desc: 'O combo completo',                         price: 70, minutes: 60 }
+  ],
+  // 0=Dom ... 6=Sáb. null = fechado
+  hours: { 0: null, 1: null, 2: ['09:00','19:00'], 3: ['09:00','19:00'], 4: ['09:00','19:00'], 5: ['09:00','19:00'], 6: ['08:00','17:00'] },
+  slotMinutes: 30,
+  daysAhead: 14
+};
+
+/* ---------- Utilidades ---------- */
+const U = {
+  pad: n => String(n).padStart(2, '0'),
+  iso: d => `${d.getFullYear()}-${U.pad(d.getMonth()+1)}-${U.pad(d.getDate())}`,
+  parse: s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); },
+  money: v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
+  toMin: t => { const [h,m] = t.split(':').map(Number); return h*60+m; },
+  toTime: m => `${U.pad(Math.floor(m/60))}:${U.pad(m%60)}`,
+  wd: ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],
+  wdLong: ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'],
+  months: ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],
+  svc: id => CONFIG.services.find(s => s.id === id),
+  esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
+  longDate: s => { const d = U.parse(s); return `${U.wdLong[d.getDay()]}, ${d.getDate()} de ${U.months[d.getMonth()]}`; }
+};
+
+/* ---------- Banco de dados (Supabase) ---------- */
+const CONFIGURED = !SUPABASE_URL.includes("COLE_") && !!window.supabase;
+const sb = CONFIGURED ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const cache = { bookings: [], blocks: [], finance: [] };
+
+function need() { if (!sb) throw new Error('NAO_CONFIGURADO'); }
+function ok(r) { if (r.error) throw r.error; return r.data; }
+
+const DB = {
+  bookings: () => cache.bookings,
+  blocks:   () => cache.blocks,
+  costs:    () => cache.finance.filter(f => f.kind === 'custo'),
+  extras:   () => cache.finance.filter(f => f.kind === 'ganho'),
+
+  async loadServices() {
+    if (!sb) return;
+    const r = await sb.from('services').select('*').order('sort');
+    if (!r.error && r.data?.length)
+      CONFIG.services = r.data.map(s => ({ id: s.id, name: s.name, desc: s.descr || '', price: +s.price, minutes: s.minutes }));
+  },
+
+  /* Público: só horários ocupados, sem dados de clientes */
+  async loadPublic(from, to) {
+    need();
+    const rows = ok(await sb.rpc('get_busy', { d_from: from, d_to: to }));
+    cache.bookings = rows.filter(r => r.kind === 'booking').map(r => ({ date: r.b_date, time: r.b_time, minutes: r.minutes, status: 'agendado' }));
+    cache.blocks = rows.filter(r => r.kind === 'block').map(r => ({ date: r.b_date, time: r.b_time }));
+  },
+  async createBooking(b) {
+    need();
+    return ok(await sb.rpc('create_booking', { p_date: b.date, p_time: b.time, p_service: b.service, p_name: b.name, p_phone: b.phone }));
+  },
+
+  /* Painel do barbeiro */
+  async loadAdmin() {
+    need();
+    const [a, b, c] = await Promise.all([
+      sb.from('bookings').select('*'), sb.from('blocks').select('*'), sb.from('finance').select('*')
+    ]);
+    cache.bookings = ok(a).map(x => ({ ...x, price: +x.price }));
+    cache.blocks = ok(b);
+    cache.finance = ok(c).map(x => ({ ...x, value: +x.value, desc: x.descr }));
+  },
+  async addBooking(b) {
+    need();
+    const row = ok(await sb.from('bookings').insert(b).select().single());
+    cache.bookings.push({ ...row, price: +row.price });
+  },
+  async setStatus(id, status) {
+    need(); ok(await sb.from('bookings').update({ status }).eq('id', id));
+    const it = cache.bookings.find(x => x.id === id); if (it) it.status = status;
+  },
+  async addBlocks(list) {
+    need(); if (!list.length) return;
+    const rows = ok(await sb.from('blocks').upsert(list, { onConflict: 'date,time', ignoreDuplicates: true }).select());
+    rows.forEach(r => { if (!cache.blocks.some(x => x.id === r.id)) cache.blocks.push(r); });
+  },
+  async removeBlocks(ids) {
+    need(); if (!ids.length) return;
+    ok(await sb.from('blocks').delete().in('id', ids));
+    cache.blocks = cache.blocks.filter(x => !ids.includes(x.id));
+  },
+  async addEntry(kind, item) {
+    need();
+    const row = ok(await sb.from('finance').insert({ kind, date: item.date, descr: item.desc, cat: item.cat, value: item.value }).select().single());
+    cache.finance.push({ ...row, value: +row.value, desc: row.descr });
+  },
+  async deleteEntry(id) {
+    need(); ok(await sb.from('finance').delete().eq('id', id));
+    cache.finance = cache.finance.filter(x => x.id !== id);
+  }
+};
+
+/* Minutos ocupados num dia (agendamentos + bloqueios) */
+function busyRanges(date) {
+  const blocked = DB.blocks().filter(b => b.date === date)
+    .map(b => { const s = U.toMin(b.time); return [s, s + CONFIG.slotMinutes]; });
+  return blocked.concat(DB.bookings()
+    .filter(b => b.date === date && b.status !== 'cancelado')
+    .map(b => { const s = U.toMin(b.time); return [s, s + (b.minutes || U.svc(b.service)?.minutes || CONFIG.slotMinutes)]; }));
+}
+
+function errMsg(e) {
+  const m = String(e?.message || e);
+  if (m.includes('NAO_CONFIGURADO')) return 'Agenda ainda não conectada ao banco de dados (ver README).';
+  if (m.includes('HORARIO_OCUPADO')) return 'Esse horário acabou de ser ocupado. Escolha outro.';
+  if (m.includes('DATA_INVALIDA')) return 'Data inválida.';
+  if (m.includes('Invalid login')) return 'E-mail ou senha incorretos.';
+  if (/fetch|network/i.test(m)) return 'Sem conexão. Verifique a internet e tente de novo.';
+  return 'Não foi possível concluir. Tente novamente.';
+}
