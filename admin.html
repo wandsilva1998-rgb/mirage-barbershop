@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Área do barbeiro | Mirage Barbershop</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#EAE6DE">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin">
+
+<!-- Login -->
+<section id="login" class="login">
+  <img src="assets/images/mono.webp" alt="Mirage" width="90" height="99" class="login-mono">
+  <h1>Área do barbeiro</h1>
+  <p class="muted">Acesso restrito ao proprietário.</p>
+  <form id="loginForm" novalidate>
+    <label class="field">E-mail
+      <input id="email" type="email" autocomplete="username" required>
+    </label>
+    <label class="field">Senha
+      <input id="pass" type="password" autocomplete="current-password" required>
+    </label>
+    <p class="err" id="loginErr" role="alert"></p>
+    <button class="btn btn-lg">Entrar</button>
+  </form>
+  <a href="index.html" class="muted back">← Voltar ao site</a>
+</section>
+
+<!-- Painel -->
+<div id="panel" hidden>
+  <header class="top">
+    <a href="index.html" class="brand"><img src="assets/images/mono.webp" alt="" width="34" height="38" class="mono-img"><span class="brand-txt"><b>MIRAGE</b><small>PAINEL</small></span></a>
+    <span class="live" id="live" title="Atualização automática"></span>
+    <button class="btn-ghost btn-sm" id="logout">Sair</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="agenda">Agenda</button>
+    <button role="tab" aria-selected="false" data-tab="fin">Financeiro</button>
+  </nav>
+
+  <!-- AGENDA -->
+  <section class="tab" id="tab-agenda">
+    <div class="datenav">
+      <button aria-label="Dia anterior" data-shift="-1"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div><b id="agDate"></b><button class="link" id="agToday">Hoje</button></div>
+      <button aria-label="Próximo dia" data-shift="1"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="kpis">
+      <div><span>Agendados</span><b id="kCount">0</b></div>
+      <div><span>Faturado</span><b id="kDone">R$ 0</b></div>
+      <div><span>Previsto</span><b id="kExp">R$ 0</b></div>
+    </div>
+    <ul class="list" id="agList"></ul>
+
+    <div class="block-box">
+      <div class="block-head">
+        <div><h2 class="sub">Bloquear horários</h2><p class="muted">Toque num horário para bloquear ou liberar. Horários bloqueados não aparecem para os clientes.</p></div>
+      </div>
+      <div class="block-grid" id="blockGrid"></div>
+      <div class="block-actions">
+        <button class="btn-ghost btn-sm" id="blockDay">Bloquear dia inteiro</button>
+        <button class="btn-ghost btn-sm" id="unblockDay">Liberar dia inteiro</button>
+      </div>
+      <p class="block-legend"><i class="lg free"></i>Livre <i class="lg blk"></i>Bloqueado <i class="lg bkd"></i>Com cliente</p>
+    </div>
+    <details class="add">
+      <summary>+ Encaixar cliente (agendamento manual)</summary>
+      <form id="manualForm" class="grid2">
+        <label class="field">Horário<select name="time" required></select></label>
+        <label class="field">Serviço<select name="service" required></select></label>
+        <label class="field full">Nome<input name="name" required></label>
+        <label class="field full">WhatsApp<input name="phone" type="tel" inputmode="numeric"></label>
+        <p class="err full" id="manualErr" role="alert"></p>
+        <button class="btn full">Adicionar</button>
+      </form>
+    </details>
+  </section>
+
+  <!-- FINANCEIRO -->
+  <section class="tab" id="tab-fin" hidden>
+    <div class="seg" role="group" aria-label="Período">
+      <button data-period="day" aria-pressed="true">Dia</button>
+      <button data-period="week" aria-pressed="false">Semana</button>
+      <button data-period="month" aria-pressed="false">Mês</button>
+    </div>
+    <div class="datenav">
+      <button aria-label="Período anterior" data-fshift="-1"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div><b id="finLabel"></b></div>
+      <button aria-label="Próximo período" data-fshift="1"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+
+    <div class="net">
+      <span>Lucro do período</span>
+      <b id="fNet">R$ 0,00</b>
+      <div class="bar"><i id="fBar"></i></div>
+      <div class="net-row">
+        <div><span>Ganhos</span><b class="pos" id="fIn">R$ 0,00</b></div>
+        <div><span>Custos</span><b class="neg" id="fOut">R$ 0,00</b></div>
+        <div><span>Atendimentos</span><b id="fQty">0</b></div>
+      </div>
+    </div>
+
+    <div class="chart" id="chart" aria-hidden="true"></div>
+
+    <details class="add" open>
+      <summary>+ Novo lançamento</summary>
+      <form id="entryForm" class="grid2">
+        <div class="seg full" role="radiogroup">
+          <button type="button" data-kind="custo" aria-pressed="true">Custo</button>
+          <button type="button" data-kind="ganho" aria-pressed="false">Outro ganho</button>
+        </div>
+        <label class="field full">Descrição<input name="desc" required placeholder="Ex.: Lâminas, aluguel, venda de pomada"></label>
+        <label class="field">Categoria<select name="cat"></select></label>
+        <label class="field">Valor (R$)<input name="value" inputmode="decimal" required placeholder="0,00"></label>
+        <label class="field full">Data<input name="date" type="date" required></label>
+        <p class="err full" id="entryErr" role="alert"></p>
+        <button class="btn full">Salvar lançamento</button>
+      </form>
+    </details>
+
+    <h2 class="sub">Lançamentos do período</h2>
+    <ul class="list" id="finList"></ul>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>
