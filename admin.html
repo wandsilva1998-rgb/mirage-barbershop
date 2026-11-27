@@ -10,14 +10,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="admin.css">
 </head>
 <body class="admin">
 
 <!-- Login -->
 <section id="login" class="login">
-  <img src="assets/images/mono.webp" alt="Mirage" width="90" height="99" class="login-mono">
+  <img src="mono.webp" alt="Mirage" width="90" height="99" class="login-mono">
   <h1>Área do barbeiro</h1>
   <p class="muted">Acesso restrito ao proprietário.</p>
   <form id="loginForm" novalidate>
@@ -36,7 +36,7 @@
 <!-- Painel -->
 <div id="panel" hidden>
   <header class="top">
-    <a href="index.html" class="brand"><img src="assets/images/mono.webp" alt="" width="34" height="38" class="mono-img"><span class="brand-txt"><b>MIRAGE</b><small>PAINEL</small></span></a>
+    <a href="index.html" class="brand"><img src="mono.webp" alt="" width="34" height="38" class="mono-img"><span class="brand-txt"><b>MIRAGE</b><small>PAINEL</small></span></a>
     <span class="live" id="live" title="Atualização automática"></span>
     <button class="btn-ghost btn-sm" id="logout">Sair</button>
   </header>
@@ -132,7 +132,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="js/data.js"></script>
-<script src="js/admin.js"></script>
+<script src="data.js"></script>
+<script src="admin.js"></script>
 </body>
 </html>
