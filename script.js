@@ -1,4 +1,11 @@
 (() => {
+  /* Sempre abrir no topo, com a logo */
+  try { history.scrollRestoration = 'manual'; } catch {}
+  if (location.hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch {} }
+  const toTop = () => scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  toTop(); addEventListener('load', toTop);
+  addEventListener('pageshow', e => { if (e.persisted) toTop(); });
+
   const $ = s => document.querySelector(s);
   const state = { date: null, time: null, service: null, wait: false, waiting: 0 };
   const MAX_FILA = 5;
