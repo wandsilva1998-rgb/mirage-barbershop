@@ -278,3 +278,11 @@ h3{font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
 .gfoot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:13.5px;color:var(--muted)}
 .go{display:inline-flex;align-items:center;gap:4px;color:var(--gold);font-weight:500}
 .go svg{width:15px;height:15px}
+/* Desmarcar pelo WhatsApp */
+.wa-cancel{display:flex;align-items:center;gap:12px;text-align:left;text-decoration:none;margin:0 auto 16px;max-width:380px;padding:14px 16px;border-radius:16px;border:1px solid rgba(37,211,102,.35);background:rgba(37,211,102,.08);transition:background .2s,transform .15s}
+.wa-cancel:active{transform:scale(.98)}
+.wa-cancel:hover{background:rgba(37,211,102,.14)}
+.wa-cancel svg{width:26px;height:26px;color:#25D366}
+.wa-cancel span{font-size:14px;color:var(--muted);line-height:1.4}
+.wa-cancel b{display:block;font-size:16px;color:var(--ink);font-weight:600}
+.foot nav{flex-wrap:wrap}

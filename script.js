@@ -174,12 +174,14 @@
         $('#doneTitle').textContent = 'Você entrou na lista de espera';
         $('#doneWait').innerHTML = waitAlert(pos, true);
         $('#doneText').textContent = 'Fique de olho no seu WhatsApp. Se a vaga for sua, a barbearia te avisa.';
+        $('#waCancel').hidden = true;
       } else {
         await DB.createBooking(payload);
         $('#doneIcon').className = 'check';
         $('#doneTitle').textContent = 'Horário reservado';
         $('#doneWait').innerHTML = '';
-        $('#doneText').textContent = 'Chegue com 5 minutos de antecedência. Se precisar desmarcar, avise a barbearia.';
+        $('#doneText').textContent = 'Chegue com 5 minutos de antecedência.';
+        $('#waCancel').hidden = false;
       }
       $('#doneSummary').innerHTML = who + summaryHTML();
       f.reset(); go(4); refresh();
