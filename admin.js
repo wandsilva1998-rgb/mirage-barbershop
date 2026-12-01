@@ -89,11 +89,83 @@
         <div class="ops">${b.status === 'agendado'
           ? `<button class="ok" data-act="concluido" data-id="${b.id}">Concluir</button>
              <button data-act="faltou" data-id="${b.id}">Faltou</button>
-             <button data-act="cancelado" data-id="${b.id}">Cancelar</button>`
+             <button data-act="cancelado" data-id="${b.id}">Cancelar</button>
+             <button class="mv" data-move="${b.id}" aria-expanded="${mv.id === b.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>Mudar horário</button>`
           : `<button data-act="agendado" data-id="${b.id}">Desfazer</button>`}</div>
+        ${mv.id === b.id ? movePanel(b) : ''}
       </li>`;
     }).join('') : '<li class="empty">Nenhum agendamento neste dia.</li>';
     renderWait(); renderBlocks(); if (!rf.hidden) fillReg();
+  }
+
+  /* ---------- Mudar horário ---------- */
+  const mv = { id: null, date: null, time: null, done: null };
+  function freeSlotsFor(b, iso) {
+    const h = CONFIG.hours[U.parse(iso).getDay()]; if (!h) return [];
+    const dur = U.svc(b.service)?.minutes || CONFIG.slotMinutes, close = U.toMin(h[1]);
+    const now = new Date(), isToday = iso === U.iso(now), nowMin = now.getHours() * 60 + now.getMinutes();
+    const ranges = DB.bookings().filter(x => x.date === iso && x.status !== 'cancelado' && x.id !== b.id)
+      .map(x => { const s = U.toMin(x.time); return [s, s + (U.svc(x.service)?.minutes || CONFIG.slotMinutes)]; })
+      .concat(DB.blocks().filter(k => k.date === iso).map(k => { const s = U.toMin(k.time); return [s, s + CONFIG.slotMinutes]; }));
+    const out = [];
+    for (let m = U.toMin(h[0]); m + dur <= close; m += CONFIG.slotMinutes) {
+      if (isToday && m <= nowMin) continue;
+      if (!ranges.some(([s, e]) => m < e && m + dur > s)) out.push(U.toTime(m));
+    }
+    return out;
+  }
+  function movePanel(b) {
+    const t = new Date(); t.setHours(0,0,0,0);
+    let days = '';
+    for (let i = 0; i < 21; i++) {
+      const d = new Date(t); d.setDate(t.getDate() + i); const iso = U.iso(d);
+      const n = freeSlotsFor(b, iso).length;
+      days += `<button type="button" data-mvday="${iso}" class="${iso === mv.date ? 'on' : ''}" ${n ? '' : 'disabled'}>
+        <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${n ? n + ' livres' : CONFIG.hours[d.getDay()] ? 'lotado' : 'fechado'}</i></button>`;
+    }
+    const slots = mv.date ? freeSlotsFor(b, mv.date) : [];
+    const svc = U.svc(b.service);
+    return `<div class="move" role="group" aria-label="Mudar horário de ${U.esc(b.name)}">
+      <p class="mv-cur">Atual: <b>${U.longDate(b.date)} · ${b.time}</b> · ${U.esc(svc?.name || '')} (${svc?.minutes || 30} min)</p>
+      <div class="mv-days">${days}</div>
+      <div class="mv-times">${mv.date ? (slots.length ? slots.map(x => `<button type="button" data-mvtime="${x}" class="${x === mv.time ? 'on' : ''} ${mv.date === b.date && x === b.time ? 'cur' : ''}">${x}</button>`).join('')
+        : '<p class="muted">Sem horários livres neste dia.</p>') : '<p class="muted">Escolha o dia.</p>'}</div>
+      <div class="mv-actions">
+        <button type="button" class="btn-ghost btn-sm" data-mvclose>Fechar</button>
+        <button type="button" class="btn btn-sm" data-mvok ${mv.time && !(mv.date === b.date && mv.time === b.time) ? '' : 'disabled'}>${mv.time ? `Mudar para ${U.wd[U.parse(mv.date).getDay()]} ${dmy(mv.date)} às ${mv.time}` : 'Escolha o novo horário'}</button>
+      </div>
+    </div>`;
+  }
+  const dmy = iso => { const d = U.parse(iso); return `${U.pad(d.getDate())}/${U.pad(d.getMonth() + 1)}`; };
+  function movedNotice(b, oldIso, oldTime) {
+    if (!b?.phone) return '';
+    const msg = `Olá, ${b.name.split(' ')[0]}! Aqui é da Mirage Barbershop. Seu horário foi alterado de ${U.longDate(oldIso)} às ${oldTime} para ${U.longDate(b.date)} às ${b.time}. Te esperamos!`;
+    return `https://wa.me/55${b.phone}?text=${encodeURIComponent(msg)}`;
+  }
+  $('#agList').addEventListener('click', e => {
+    const t = e.target;
+    const open = t.closest('[data-move]');
+    if (open) {
+      const b = DB.bookings().find(x => x.id === open.dataset.move);
+      if (mv.id === b.id) { mv.id = null; return renderAgenda(); }
+      Object.assign(mv, { id: b.id, date: b.date, time: null }); return renderAgenda();
+    }
+    if (t.closest('[data-mvclose]')) { mv.id = null; return renderAgenda(); }
+    const d = t.closest('[data-mvday]'); if (d) { mv.date = d.dataset.mvday; mv.time = null; return renderAgenda(); }
+    const tm = t.closest('[data-mvtime]'); if (tm) { mv.time = tm.dataset.mvtime; return renderAgenda(); }
+    if (t.closest('[data-mvok]')) {
+      const b = DB.bookings().find(x => x.id === mv.id), old = [b.date, b.time], to = [mv.date, mv.time];
+      act(async () => {
+        await DB.reschedule(b.id, to[0], to[1]);
+        mv.id = null; agDate = to[0];
+        const nb = DB.bookings().find(x => x.id === b.id) || { ...b, date: to[0], time: to[1] };
+        const wa = movedNotice(nb, old[0], old[1]);
+        toastHtml(`Horário de ${U.esc(b.name)} mudado para ${dmy(to[0])} às ${to[1]}.${wa ? ` <a href="${wa}" target="_blank" rel="noopener">Avisar no WhatsApp</a>` : ''}`);
+      });
+    }
+  });
+  function toastHtml(html) {
+    toast(''); const t = $('#toast'); t.innerHTML = html; clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 8000);
   }
 
   function planOfBooking(b) {

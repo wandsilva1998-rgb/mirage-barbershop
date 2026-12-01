@@ -127,6 +127,11 @@ const DB = {
     ok(await sb.rpc('register_payment', { p_sub: id, p_method: method, p_amount: amount, p_date: date }));
     await this.loadAdmin();
   },
+  async reschedule(id, date, time) {
+    need();
+    ok(await sb.rpc('reschedule_booking', { p_id: id, p_date: date, p_time: time }));
+    await this.loadAdmin();
+  },
   async adminBooking(o) {
     need();
     ok(await sb.rpc('admin_booking', { p_date: o.date, p_time: o.time, p_service: o.service, p_name: o.name,
@@ -172,6 +177,7 @@ function errMsg(e) {
   if (m.includes('NAO_CONFIGURADO')) return 'Agenda ainda não conectada ao banco de dados (ver README).';
   if (m.includes('HORARIO_OCUPADO')) return 'Esse horário acabou de ser ocupado. Escolha outro.';
   if (m.includes('DATA_INVALIDA')) return 'Data inválida.';
+  if (m.includes('SO_AGENDADOS')) return 'Só é possível mudar horários de agendamentos ainda não atendidos.';
   if (m.includes('PLANO_LIMITE')) return 'Mensalistas podem ter 1 horário marcado por vez. Após o atendimento você já pode marcar o próximo.';
   if (/duplicate key.*phone|subscribers_phone_key/.test(m)) return 'Esse WhatsApp já está cadastrado como mensalista.';
   if (m.includes('JA_NA_FILA')) return 'Você já está na lista de espera deste horário.';

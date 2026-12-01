@@ -250,3 +250,26 @@ body.admin select{max-width:100%;text-overflow:ellipsis}
 .tag,.badge{white-space:nowrap}
 .appt .who b{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 .appt .who b .tag{margin-left:0}
+/* ===== Mudar horário ===== */
+.appt .ops .mv{display:inline-flex;align-items:center;gap:5px}
+.appt .ops .mv svg{width:14px;height:14px}
+.appt .ops .mv[aria-expanded=true]{background:var(--wood);color:var(--ivory);border-color:var(--wood)}
+.move{grid-column:1/-1;display:grid;gap:10px;background:var(--ivory);border-radius:14px;padding:12px;margin-top:2px;animation:pop2 .25s ease both}
+.mv-cur{font-size:12.5px;color:var(--muted)}.mv-cur b{color:var(--ink);font-weight:600}
+.mv-cur b::first-letter{text-transform:uppercase}
+.mv-days{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:2px 12px 4px}
+.mv-days::-webkit-scrollbar{display:none}
+.mv-days button{flex:0 0 58px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 2px;border-radius:12px;background:#fff;border:1px solid rgba(33,30,25,.08)}
+.mv-days small{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mv-days b{font:700 18px var(--head,var(--sans))}
+.mv-days i{font-style:normal;font-size:9.5px;color:var(--muted)}
+.mv-days button.on{background:var(--wood);color:var(--ivory);border-color:var(--wood)}.mv-days button.on small,.mv-days button.on i{color:var(--bronze-l)}
+.mv-days button:disabled{opacity:.35}
+.mv-times{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.mv-times button{min-height:42px;border-radius:10px;background:#fff;border:1px solid rgba(33,30,25,.1);font-variant-numeric:tabular-nums;font-weight:500}
+.mv-times button.on{background:var(--bronze);border-color:var(--bronze);color:#fff}
+.mv-times button.cur{border-style:dashed}
+.mv-times .muted{grid-column:1/-1;font-size:13px}
+.mv-actions{display:flex;gap:8px}.mv-actions .btn{flex:1}
+.mv-actions .btn:disabled{opacity:.45}
+.toast a{color:#E4CB9C;text-decoration:underline;margin-left:4px;white-space:nowrap}
