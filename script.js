@@ -149,11 +149,13 @@
     $('#formErr').textContent = ''; go(3);
   });
 
-  const covered = () => !state.wait && state.plan && ['em_dia', 'tolerancia'].includes(state.plan.situacao)
+  const covered = () => !state.wait && state.plan && ['em_dia', 'tolerancia', 'cortesia'].includes(state.plan.situacao)
     && (state.plan.includes || []).includes(state.service);
   function summaryHTML() {
     const s = U.svc(state.service);
-    const val = covered() ? '<b class="incl">Incluso no plano</b>' : `<b>${U.money(s.price)}</b>`;
+    const val = !covered() ? `<b>${U.money(s.price)}</b>`
+      : state.plan.situacao === 'cortesia' ? `<b class="incl gold-txt">Cortesia · ${U.esc(state.plan.plan_name)}</b>`
+      : '<b class="incl">Incluso no plano</b>';
     return `<div><span>Quando</span><b>${U.longDate(state.date)} · ${state.time}</b></div>
             <div><span>Serviço</span><b>${U.esc(s.name)}</b></div>
             <div><span>Valor</span>${val}</div>`;
@@ -167,7 +169,11 @@
     if (!p || state.wait) { box.innerHTML = ''; return; }
     const name = U.esc(p.plan_name), inc = (p.includes || []).includes(state.service);
     let cls = 'ok', title = `Mensalista · ${name}`, text = 'Este atendimento está incluso no seu plano.';
-    if (!inc) { cls = 'info'; text = 'Este serviço não faz parte do seu plano e será cobrado no valor avulso.'; }
+    if (p.situacao === 'cortesia') {
+      if (inc) { cls = 'gold'; title = `<span class="gold-txt">${name}</span>`; text = 'Atendimento por cortesia. Você não paga nada por este horário.'; }
+      else { cls = 'info'; title = `<span class="gold-txt">${name}</span>`; text = 'Este serviço não faz parte da sua cortesia e será cobrado no valor avulso.'; }
+    }
+    else if (!inc) { cls = 'info'; text = 'Este serviço não faz parte do seu plano e será cobrado no valor avulso.'; }
     else if (p.situacao === 'tolerancia') { cls = 'warn'; text = 'Incluso no plano, mas a mensalidade venceu. Regularize na barbearia (Pix, dinheiro ou cartão).'; }
     else if (p.situacao === 'pendente') { cls = 'bad'; title = `Plano ${name} aguardando ativação`; text = 'Seu plano será ativado após o 1º pagamento na barbearia. Por enquanto este horário será cobrado no valor avulso.'; }
     else if (p.situacao === 'vencido') { cls = 'bad'; title = `Plano ${name} vencido`; text = 'Este horário será cobrado no valor avulso. Renove sua mensalidade na barbearia (Pix, dinheiro ou cartão).'; }

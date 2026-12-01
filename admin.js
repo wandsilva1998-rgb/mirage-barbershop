@@ -85,7 +85,7 @@
         <span class="t">${b.time}</span>
         <div class="who"><b>${U.esc(b.name)}${b.status !== 'agendado' ? `<span class="tag ${b.status}">${STATUS[b.status]}</span>` : ''}${b.from_waitlist ? '<span class="tag fila">Veio da fila</span>' : ''}</b>
           <small>${s ? s.name : b.service}${ph ? ` · <a href="${waLink(b)}" target="_blank" rel="noopener">${b.from_waitlist && b.status === 'agendado' ? 'Avisar que a vaga é dele' : 'WhatsApp'}</a>` : ''}</small></div>
-        <span class="p">${b.plan ? '<span class="tag plano">Plano</span>' : U.money(b.price)}</span>
+        <span class="p">${b.courtesy ? `<span class="tag gold">${U.esc(planOfBooking(b))}</span><small class="cort">${U.money(b.price)} cortesia</small>` : b.plan ? '<span class="tag plano">Plano</span>' : U.money(b.price)}</span>
         <div class="ops">${b.status === 'agendado'
           ? `<button class="ok" data-act="concluido" data-id="${b.id}">Concluir</button>
              <button data-act="faltou" data-id="${b.id}">Faltou</button>
@@ -94,6 +94,11 @@
       </li>`;
     }).join('') : '<li class="empty">Nenhum agendamento neste dia.</li>';
     renderWait(); fillManual(); renderBlocks();
+  }
+
+  function planOfBooking(b) {
+    const sub = DB.subs().find(x => x.id === b.subscriber_id);
+    return (sub && DB.plans().find(p => p.id === sub.plan_id)?.name) || 'Cortesia';
   }
 
   function waLink(b) {
@@ -324,6 +329,8 @@
       if (vip.has(c.key)) c.badges.push(['vip', 'VIP']);
       if (c.recent90 >= 3) c.badges.push(['fiel', 'Fiel']);
       if (c.allVisits === 1) c.badges.push(['novo', 'Novo']);
+      const cb = c.all.find(b => b.courtesy);
+      if (cb) c.badges.unshift(['gold', planOfBooking(cb)]);
     });
     return list;
   }
@@ -351,7 +358,7 @@
         <details>
           <summary>
             <span class="pos ${i < 3 && !q ? 'podium' : ''}">${i + 1}</span>
-            <div class="who"><b>${U.esc(c.name)}${c.badges.map(([k, t]) => `<span class="badge ${k}">${t}</span>`).join('')}</b>
+            <div class="who"><b>${U.esc(c.name)}${c.badges.map(([k, t]) => `<span class="badge ${k}">${k === 'gold' ? `<span class="gold-txt">${U.esc(t)}</span>` : t}</span>`).join('')}</b>
               <small>${c.visits} ${c.visits === 1 ? 'visita' : 'visitas'} · ${U.esc(c.fav)}${c.last ? ' · última ' + fmtDate(c.last) : ''}</small></div>
             <span class="amt">${U.money(c.total)}</span>
           </summary>
@@ -399,13 +406,14 @@
   function subInfo(s) {
     const today = U.iso(new Date()), plan = DB.plans().find(p => p.id === s.plan_id) || { name: s.plan_id, price: 0, grace_days: 5 };
     const hasPay = DB.pays().some(p => p.subscriber_id === s.id);
-    const st = !hasPay ? 'pendente' : s.paid_until >= today ? 'em_dia' : addDays(s.paid_until, plan.grace_days) >= today ? 'tolerancia' : 'vencido';
+    const st = plan.courtesy ? 'cortesia' : !hasPay ? 'pendente' : s.paid_until >= today ? 'em_dia' : addDays(s.paid_until, plan.grace_days) >= today ? 'tolerancia' : 'vencido';
     const from30 = addDays(today, -30);
     const cuts = DB.bookings().filter(b => b.subscriber_id === s.id && b.status === 'concluido' && b.date >= from30).length;
     const paid = DB.pays().filter(p => p.subscriber_id === s.id && p.date >= from30).reduce((a, p) => a + p.amount, 0);
     const next = DB.bookings().filter(b => b.subscriber_id === s.id && b.status === 'agendado' && b.date >= today)
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
-    return { plan, st, cuts, paid, next, days: Math.round((U.parse(s.paid_until) - U.parse(today)) / 864e5) };
+    const courtesyVal = DB.bookings().filter(b => b.subscriber_id === s.id && b.status === 'concluido' && b.courtesy && b.date >= from30).reduce((a, b) => a + +b.price, 0);
+    return { plan, st, cuts, paid, next, courtesyVal, days: Math.round((U.parse(s.paid_until) - U.parse(today)) / 864e5) };
   }
 
   function remindLink(s, i) {
@@ -419,6 +427,7 @@
   }
 
   function subCard(s) {
+    if (subInfo(s).st === 'cortesia') return courtesyCard(s);
     const i = subInfo(s), label = { em_dia: 'Em dia', tolerancia: 'Tolerância', vencido: 'Vencido', pendente: 'Aguardando 1º pagamento' }[i.st];
     const when = i.st === 'pendente' ? 'plano inativo até o 1º pagamento' : i.st === 'em_dia' ? `vence ${dm(s.paid_until)}${i.days <= 7 ? ` (em ${i.days} ${i.days === 1 ? 'dia' : 'dias'})` : ''}` : `venceu ${dm(s.paid_until)}`;
     const perCut = i.cuts ? U.money(i.paid / i.cuts) + '/corte' : '—';
@@ -439,9 +448,20 @@
     </li>`;
   }
 
+  function courtesyCard(s) {
+    const i = subInfo(s);
+    return `<li class="sub-card cortesia">
+      <div class="sc-top"><div><b>${U.esc(s.name)}</b><small>Cortesia · não gera cobrança</small></div><span class="st-pill gold"><span class="gold-txt">${U.esc(i.plan.name)}</span></span></div>
+      <div class="sc-stats"><span><b>${i.cuts}</b> cortes em 30 dias</span><span><b>${U.money(i.courtesyVal)}</b> em cortesia (lançado como custo)</span></div>
+      ${i.next ? `<p class="sc-next">Próximo horário: ${dm(i.next.date)} às ${i.next.time}</p>` : ''}
+      <div class="sc-actions"><button class="btn-ghost btn-sm danger" data-cancelsub="${s.id}">${confirmCancel === s.id ? 'Confirmar?' : 'Encerrar cortesia'}</button></div>
+    </li>`;
+  }
+
   function renderPlans() {
     const subs = DB.subs().filter(s => s.status === 'ativo'), info = subs.map(s => [s, subInfo(s)]);
-    const late = info.filter(([, i]) => i.st !== 'em_dia').sort((a, b) => a[0].paid_until.localeCompare(b[0].paid_until));
+    const court = info.filter(([, i]) => i.st === 'cortesia');
+    const late = info.filter(([, i]) => !['em_dia', 'cortesia'].includes(i.st)).sort((a, b) => a[0].paid_until.localeCompare(b[0].paid_until));
     const soon = info.filter(([, i]) => i.st === 'em_dia' && i.days <= 7).sort((a, b) => a[0].paid_until.localeCompare(b[0].paid_until));
     const okk = info.filter(([, i]) => i.st === 'em_dia' && i.days > 7).sort((a, b) => a[0].name.localeCompare(b[0].name));
     const mrr = info.filter(([, i]) => i.st === 'em_dia' || i.st === 'tolerancia').reduce((a, [, i]) => a + i.plan.price, 0);
@@ -449,21 +469,30 @@
       <div><span>Receita/mês</span><b>${U.money(mrr)}</b></div>
       <div><span>Pendências</span><b class="${late.length ? 'neg-t' : ''}">${late.length}</b></div>`;
     const block = (t, arr, empty) => `<h2 class="sub">${t}</h2><ul class="list">${arr.length ? arr.map(([s]) => subCard(s)).join('') : `<li class="empty">${empty}</li>`}</ul>`;
+    const paying = subs.length - court.length;
+    $('#plaKpis').querySelector('b').textContent = paying;
     $('#plaLists').innerHTML = (subs.length ? '' : '<p class="empty" style="margin-top:16px">Nenhum mensalista ainda. Toque em "+ Novo mensalista".</p>')
       + (late.length ? block('Pendentes, vencidos e em tolerância', late) : '')
       + (soon.length ? block('Vencem nos próximos 7 dias', soon) : '')
-      + (okk.length ? block('Em dia', okk) : '');
-    $('#plaPlans').innerHTML = DB.plans().filter(p => p.active).map(p => `<li class="entry"><div><b>${U.esc(p.name)}</b>
+      + (okk.length ? block('Em dia', okk) : '')
+      + (court.length ? block('Cortesias', court) : '');
+    $('#plaPlans').innerHTML = DB.plans().filter(p => p.active).map(p => `<li class="entry"><div><b class="${p.courtesy ? 'gold-txt' : ''}">${U.esc(p.name)}</b>
       <small>Inclui: ${(p.includes || []).map(id => U.esc(U.svc(id)?.name || id)).join(', ')} · ${p.max_open} horário por vez · ${p.grace_days} dias de tolerância</small></div>
-      <span class="v">${U.money(p.price)}/mês</span></li>`).join('') || '<li class="empty">Nenhum plano. Rode o arquivo mensalistas.sql no Supabase.</li>';
+      <span class="v">${p.courtesy ? 'Cortesia' : U.money(p.price) + '/mês'}</span></li>`).join('') || '<li class="empty">Nenhum plano. Rode o arquivo mensalistas.sql no Supabase.</li>';
     const f = $('#subForm'), cur = f.plan.value;
     f.plan.innerHTML = DB.plans().filter(p => p.active).map(p => `<option value="${U.esc(p.id)}">${U.esc(p.name)} — ${U.money(p.price)}</option>`).join('');
     if (cur) f.plan.value = cur;
+    syncSubForm();
     if (!f.amount.value) { const p = DB.plans().find(x => x.id === f.plan.value); if (p) f.amount.value = String(p.price).replace('.', ','); }
   }
 
   const parseMoney = v => parseFloat(String(v).replace(/\./g, '').replace(',', '.'));
-  $('#subForm').plan.addEventListener('change', e => { const p = DB.plans().find(x => x.id === e.target.value); if (p) e.target.form.amount.value = String(p.price).replace('.', ','); });
+  function syncSubForm() {
+    const f = $('#subForm'), p = DB.plans().find(x => x.id === f.plan.value), c = !!p?.courtesy;
+    f.amount.closest('label').hidden = c; f.method.closest('label').hidden = c;
+    if (p && !c) f.amount.value = String(p.price).replace('.', ',');
+  }
+  $('#subForm').plan.addEventListener('change', syncSubForm);
   $('#subForm').phone.addEventListener('input', e => {
     const v = e.target.value.replace(/\D/g, '').slice(0, 11);
     e.target.value = v.length > 6 ? `(${v.slice(0,2)}) ${v.slice(2, v.length - 4)}-${v.slice(-4)}` : v.length > 2 ? `(${v.slice(0,2)}) ${v.slice(2)}` : v;
@@ -473,14 +502,15 @@
     const name = f.name.value.trim(), phone = f.phone.value.replace(/\D/g, ''), amount = parseMoney(f.amount.value), method = f.method.value;
     if (name.length < 2) return err.textContent = 'Informe o nome.';
     if (phone.length < 10) return err.textContent = 'Informe o WhatsApp com DDD.';
-    if (method && !(amount > 0)) return err.textContent = 'Informe o valor pago.';
+    const pl = DB.plans().find(x => x.id === f.plan.value), courtesy = !!pl?.courtesy;
+    if (!courtesy && method && !(amount > 0)) return err.textContent = 'Informe o valor pago.';
     err.textContent = '';
     act(async () => {
       const today = U.iso(new Date());
       const row = await DB.addSub({ name, phone, plan_id: f.plan.value, start_date: today, paid_until: addDays(today, -1), status: 'ativo' });
-      if (method) await DB.registerPayment(row.id, method, amount, today);
-      f.reset(); f.closest('details').open = false;
-      toast(method ? `${name} cadastrado. Plano válido por 1 mês.` : `${name} cadastrado. Registre o pagamento para ativar o plano.`);
+      if (method && !courtesy) await DB.registerPayment(row.id, method, amount, today);
+      f.reset(); f.closest('details').open = false; syncSubForm();
+      toast(courtesy ? `${name} cadastrado no plano ${pl.name} (cortesia).` : method ? `${name} cadastrado. Plano válido por 1 mês.` : `${name} cadastrado. Registre o pagamento para ativar o plano.`);
     });
   });
   $('#plaLists').addEventListener('click', e => {

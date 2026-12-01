@@ -204,3 +204,12 @@ body.admin .tab{max-width:100%;overflow-x:clip}
 body.admin select{max-width:100%;text-overflow:ellipsis}
 .sub-card.pendente{border-left-color:#8A8174}
 .st-pill.pendente{background:#ECE7DF;color:#5C554B}
+
+/* Plano cortesia (Desenvolvedor) — dourado */
+.gold-txt{background:linear-gradient(100deg,#B8862E 0%,#E2B95E 30%,#9A6B1F 60%,#D9A845 100%);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;letter-spacing:.02em}
+.tag.gold,.badge.gold,.st-pill.gold{background:#211E19;border:1px solid #C9A14F}
+.tag.gold,.badge.gold{color:#E8C877}
+.st-pill.gold .gold-txt,.badge.gold .gold-txt{background:linear-gradient(100deg,#F6E3AE,#D6AE5C 45%,#F3DBA0);-webkit-background-clip:text;background-clip:text}
+.sub-card.cortesia{border-left-color:#C9A14F;background:linear-gradient(160deg,#fff 70%,#FBF3E1)}
+.appt .p small.cort{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px}
+.appt .p .tag.gold{margin-left:0}

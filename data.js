@@ -111,7 +111,7 @@ const DB = {
   async setStatus(id, status) {
     need(); ok(await sb.from('bookings').update({ status }).eq('id', id));
     const it = cache.bookings.find(x => x.id === id); if (it) it.status = status;
-    if (status === 'cancelado') await this.loadAdmin(); // a fila pode ter assumido a vaga
+    if (status === 'cancelado' || it?.courtesy) await this.loadAdmin(); // fila / custo da cortesia
   },
   async addSub(sub) {
     need();
