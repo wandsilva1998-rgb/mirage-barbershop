@@ -124,6 +124,12 @@ begin
   return v_id;
 end $$;
 
+grant usage on schema public to anon, authenticated;
+grant select on services to anon, authenticated;
+grant select, insert, update, delete on bookings, blocks, finance, services to authenticated;
+grant select on admins to authenticated;
+grant execute on function is_admin() to authenticated;
+grant execute on function tmin(text) to anon, authenticated;
 grant execute on function get_busy(date, date) to anon, authenticated;
 grant execute on function create_booking(date, text, text, text, text) to anon, authenticated;
 
@@ -137,3 +143,247 @@ exception when others then null; end $$;
 -- Authentication > Users). Troque o e-mail abaixo:
 -- insert into admins (user_id) select id from auth.users where email = 'EMAIL_DO_DONO@exemplo.com';
 -- =========================================================
+-- =========================================================
+-- MIRAGE — LISTA DE ESPERA
+-- Rode UMA vez no SQL Editor do Supabase (New query → colar → Run).
+-- Regra: se o cliente de um horário for CANCELADO (ou excluído),
+-- o 1º da fila daquele horário recebe a vaga AUTOMATICAMENTE.
+-- =========================================================
+
+alter table bookings add column if not exists from_waitlist boolean default false;
+
+create table if not exists waitlist (
+  id uuid primary key default gen_random_uuid(),
+  date date not null,
+  time text not null,
+  service text not null references services(id),
+  name text not null,
+  phone text not null,
+  status text not null default 'aguardando' check (status in ('aguardando','promovido','removido')),
+  booking_id uuid references bookings(id) on delete set null,
+  created_at timestamptz default now()
+);
+
+alter table waitlist enable row level security;
+drop policy if exists waitlist_admin on waitlist;
+create policy waitlist_admin on waitlist for all to authenticated using (is_admin()) with check (is_admin());
+grant select, insert, update, delete on waitlist to authenticated;
+
+-- Horários ocupados agora informam quantas pessoas estão na fila
+drop function if exists get_busy(date, date);
+create function get_busy(d_from date, d_to date)
+returns table (b_date date, b_time text, minutes int, kind text, waiting int)
+language sql stable security definer set search_path = public as $$
+  select b.date, b.time, s.minutes, 'booking'::text,
+         (select count(*)::int from waitlist w where w.date = b.date and w.time = b.time and w.status = 'aguardando')
+    from bookings b join services s on s.id = b.service
+   where b.date between d_from and d_to and b.status <> 'cancelado'
+  union all
+  select k.date, k.time, null::int, 'block'::text, 0
+    from blocks k where k.date between d_from and d_to;
+$$;
+grant execute on function get_busy(date, date) to anon, authenticated;
+
+-- Cliente entra na fila (devolve a posição)
+create or replace function join_waitlist(p_date date, p_time text, p_service text, p_name text, p_phone text)
+returns int
+language plpgsql security definer set search_path = public as $$
+declare v_phone text := regexp_replace(coalesce(p_phone,''), '\D', '', 'g'); v_pos int;
+begin
+  if p_date < (now() at time zone 'America/Sao_Paulo')::date then raise exception 'DATA_INVALIDA'; end if;
+  if length(trim(coalesce(p_name,''))) < 2 then raise exception 'NOME_INVALIDO'; end if;
+  if length(v_phone) < 10 then raise exception 'TELEFONE_INVALIDO'; end if;
+  if not exists (select 1 from services where id = p_service) then raise exception 'SERVICO_INVALIDO'; end if;
+  if not exists (select 1 from bookings where date = p_date and time = p_time and status <> 'cancelado')
+    then raise exception 'HORARIO_LIVRE'; end if;
+  if exists (select 1 from waitlist where date = p_date and time = p_time and phone = v_phone and status = 'aguardando')
+    then raise exception 'JA_NA_FILA'; end if;
+  if (select count(*) from waitlist where date = p_date and time = p_time and status = 'aguardando') >= 5
+    then raise exception 'FILA_CHEIA'; end if;
+
+  insert into waitlist (date, time, service, name, phone)
+  values (p_date, p_time, p_service, left(trim(p_name), 80), left(v_phone, 13));
+  select count(*) into v_pos from waitlist where date = p_date and time = p_time and status = 'aguardando';
+  return v_pos;
+end $$;
+grant execute on function join_waitlist(date, text, text, text, text) to anon, authenticated;
+
+-- Passa a vaga para o 1º da fila que couber no horário
+create or replace function promote_waitlist(p_date date, p_time text) returns void
+language plpgsql security definer set search_path = public as $$
+declare w record; v_min int; v_price numeric; v_start int; v_end int; v_id uuid;
+begin
+  perform pg_advisory_xact_lock(hashtext(p_date::text));
+  for w in select * from waitlist where date = p_date and time = p_time and status = 'aguardando' order by created_at loop
+    select minutes, price into v_min, v_price from services where id = w.service;
+    v_start := tmin(w.time); v_end := v_start + v_min;
+    if not exists (select 1 from bookings b join services s on s.id = b.service
+                   where b.date = w.date and b.status <> 'cancelado'
+                     and v_start < tmin(b.time) + s.minutes and v_end > tmin(b.time))
+       and not exists (select 1 from blocks k where k.date = w.date
+                   and tmin(k.time) >= v_start - 29 and tmin(k.time) < v_end)
+    then
+      insert into bookings (date, time, service, price, name, phone, from_waitlist)
+      values (w.date, w.time, w.service, v_price, w.name, w.phone, true) returning id into v_id;
+      update waitlist set status = 'promovido', booking_id = v_id where id = w.id;
+      return;
+    end if;
+  end loop;
+end $$;
+
+create or replace function trg_booking_freed() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' and new.status = 'cancelado' and old.status <> 'cancelado' then
+    perform promote_waitlist(old.date, old.time);
+  elsif tg_op = 'DELETE' and old.status <> 'cancelado' then
+    perform promote_waitlist(old.date, old.time);
+  end if;
+  return null;
+end $$;
+
+drop trigger if exists booking_freed on bookings;
+create trigger booking_freed after update or delete on bookings
+for each row execute function trg_booking_freed();
+
+do $$ begin
+  alter publication supabase_realtime add table waitlist;
+exception when others then null; end $$;
+-- =========================================================
+-- MIRAGE — MENSALISTAS (planos mensais com cortes ilimitados)
+-- Rode UMA vez no SQL Editor do Supabase (New query → colar → Run).
+-- Plano de exemplo: "Mensal Corte" R$ 120/mês (valor fictício,
+-- altere depois em Table Editor → plans).
+-- =========================================================
+
+create table if not exists plans (
+  id text primary key,
+  name text not null,
+  price numeric(10,2) not null,
+  includes text[] not null default '{corte}',   -- serviços cobertos
+  max_open int not null default 1,              -- horários marcados ao mesmo tempo
+  grace_days int not null default 5,            -- tolerância após o vencimento
+  active boolean not null default true
+);
+insert into plans (id, name, price, includes, max_open, grace_days)
+values ('mensal-corte', 'Mensal Corte', 120, '{corte}', 1, 5)
+on conflict (id) do nothing;
+
+create table if not exists subscribers (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  phone text not null unique,
+  plan_id text not null references plans(id),
+  start_date date not null default current_date,
+  paid_until date not null default current_date,
+  status text not null default 'ativo' check (status in ('ativo','cancelado')),
+  created_at timestamptz default now()
+);
+
+create table if not exists sub_payments (
+  id uuid primary key default gen_random_uuid(),
+  subscriber_id uuid not null references subscribers(id) on delete cascade,
+  date date not null default current_date,
+  amount numeric(10,2) not null,
+  method text not null check (method in ('pix','dinheiro','cartao')),
+  period_end date not null,
+  created_at timestamptz default now()
+);
+
+alter table bookings add column if not exists plan boolean default false;
+alter table bookings add column if not exists subscriber_id uuid references subscribers(id) on delete set null;
+
+alter table plans        enable row level security;
+alter table subscribers  enable row level security;
+alter table sub_payments enable row level security;
+drop policy if exists plans_admin on plans;
+drop policy if exists subs_admin  on subscribers;
+drop policy if exists pays_admin  on sub_payments;
+create policy plans_admin on plans        for all to authenticated using (is_admin()) with check (is_admin());
+create policy subs_admin  on subscribers  for all to authenticated using (is_admin()) with check (is_admin());
+create policy pays_admin  on sub_payments for all to authenticated using (is_admin()) with check (is_admin());
+grant select, insert, update, delete on plans, subscribers, sub_payments to authenticated;
+
+-- ---------- Site: o WhatsApp digitado é de um mensalista? ----------
+-- Devolve só o plano e a situação (nada de nome ou dados pessoais).
+create or replace function check_plan(p_phone text)
+returns table (plan_name text, includes text[], situacao text, max_open int, abertos int)
+language sql stable security definer set search_path = public as $$
+  select p.name, p.includes,
+         case when not exists (select 1 from sub_payments x where x.subscriber_id = s.id) then 'pendente'
+              when s.paid_until >= current_date then 'em_dia'
+              when s.paid_until + p.grace_days >= current_date then 'tolerancia'
+              else 'vencido' end,
+         p.max_open,
+         (select count(*)::int from bookings b where b.subscriber_id = s.id and b.status = 'agendado'
+            and b.date >= (now() at time zone 'America/Sao_Paulo')::date)
+    from subscribers s join plans p on p.id = s.plan_id
+   where s.phone = regexp_replace(coalesce(p_phone,''), '\D', '', 'g') and s.status = 'ativo';
+$$;
+grant execute on function check_plan(text) to anon, authenticated;
+
+-- ---------- Agendamento: mensalista em dia não paga o corte ----------
+create or replace function create_booking(p_date date, p_time text, p_service text, p_name text, p_phone text)
+returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  v_min int; v_price numeric; v_start int; v_end int; v_id uuid;
+  v_phone text := left(regexp_replace(coalesce(p_phone,''), '\D', '', 'g'), 13);
+  v_sub record; v_open int; v_plan boolean := false;
+begin
+  if p_date < (now() at time zone 'America/Sao_Paulo')::date then raise exception 'DATA_INVALIDA'; end if;
+  if length(trim(coalesce(p_name,''))) < 2 then raise exception 'NOME_INVALIDO'; end if;
+  if p_time !~ '^\d{2}:\d{2}$' then raise exception 'HORA_INVALIDA'; end if;
+  select minutes, price into v_min, v_price from services where id = p_service;
+  if v_min is null then raise exception 'SERVICO_INVALIDO'; end if;
+
+  perform pg_advisory_xact_lock(hashtext(p_date::text));
+  v_start := tmin(p_time); v_end := v_start + v_min;
+
+  if exists (select 1 from bookings b join services s on s.id = b.service
+             where b.date = p_date and b.status <> 'cancelado'
+               and v_start < tmin(b.time) + s.minutes and v_end > tmin(b.time))
+     or exists (select 1 from blocks k where k.date = p_date
+               and tmin(k.time) >= v_start - 29 and tmin(k.time) < v_end)
+  then raise exception 'HORARIO_OCUPADO'; end if;
+
+  -- Mensalista?
+  select s.id, p.includes, p.max_open,
+         (s.paid_until + p.grace_days >= p_date
+          and exists (select 1 from sub_payments x where x.subscriber_id = s.id)) as coberto
+    into v_sub
+    from subscribers s join plans p on p.id = s.plan_id
+   where s.phone = v_phone and s.status = 'ativo';
+  if v_sub.id is not null and p_service = any(v_sub.includes) and v_sub.coberto then
+    select count(*) into v_open from bookings
+     where subscriber_id = v_sub.id and status = 'agendado'
+       and date >= (now() at time zone 'America/Sao_Paulo')::date;
+    if v_open >= v_sub.max_open then raise exception 'PLANO_LIMITE'; end if;
+    v_price := 0; v_plan := true;
+  end if;
+
+  insert into bookings (date, time, service, price, name, phone, plan, subscriber_id)
+  values (p_date, p_time, p_service, v_price, left(trim(p_name), 80), v_phone, v_plan,
+          case when v_plan then v_sub.id end)
+  returning id into v_id;
+  return v_id;
+end $$;
+grant execute on function create_booking(date, text, text, text, text) to anon, authenticated;
+
+-- ---------- Painel: registrar pagamento (renova 1 mês e lança no Financeiro) ----------
+create or replace function register_payment(p_sub uuid, p_method text, p_amount numeric, p_date date)
+returns date
+language plpgsql security definer set search_path = public as $$
+declare v_sub record; v_until date;
+begin
+  if not is_admin() then raise exception 'SEM_PERMISSAO'; end if;
+  select s.*, p.name as plan_name into v_sub from subscribers s join plans p on p.id = s.plan_id where s.id = p_sub;
+  if v_sub.id is null then raise exception 'MENSALISTA_INVALIDO'; end if;
+  v_until := (greatest(v_sub.paid_until, p_date) + interval '1 month')::date;
+  update subscribers set paid_until = v_until, status = 'ativo' where id = p_sub;
+  insert into sub_payments (subscriber_id, date, amount, method, period_end) values (p_sub, p_date, p_amount, p_method, v_until);
+  insert into finance (kind, date, descr, cat, value)
+  values ('ganho', p_date, 'Mensalidade · ' || v_sub.name, 'Mensalidade (' || p_method || ')', p_amount);
+  return v_until;
+end $$;
+grant execute on function register_payment(uuid, text, numeric, date) to authenticated;

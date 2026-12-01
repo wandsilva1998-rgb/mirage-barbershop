@@ -7,7 +7,7 @@
   addEventListener('pageshow', e => { if (e.persisted) toTop(); });
 
   const $ = s => document.querySelector(s);
-  const state = { date: null, time: null, service: null, wait: false, waiting: 0 };
+  const state = { date: null, time: null, service: null, wait: false, waiting: 0, plan: null };
   const MAX_FILA = 5;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -143,16 +143,43 @@
     const b = e.target.closest('.svc-opt:not([disabled])'); if (!b) return;
     state.service = b.dataset.id;
     $('#waitNote3').innerHTML = state.wait ? waitAlert(state.waiting + 1) : '';
-    $('#summary').innerHTML = summaryHTML();
+    state.plan = null; $('#planNote').innerHTML = '';
+    $('#summary').innerHTML = summaryHTML(); lookupPlan();
     $('#submitBtn').textContent = state.wait ? 'Entrar na lista de espera' : 'Confirmar agendamento';
     $('#formErr').textContent = ''; go(3);
   });
 
+  const covered = () => !state.wait && state.plan && ['em_dia', 'tolerancia'].includes(state.plan.situacao)
+    && (state.plan.includes || []).includes(state.service);
   function summaryHTML() {
     const s = U.svc(state.service);
+    const val = covered() ? '<b class="incl">Incluso no plano</b>' : `<b>${U.money(s.price)}</b>`;
     return `<div><span>Quando</span><b>${U.longDate(state.date)} · ${state.time}</b></div>
             <div><span>Serviço</span><b>${U.esc(s.name)}</b></div>
-            <div><span>Valor</span><b>${U.money(s.price)}</b></div>`;
+            <div><span>Valor</span>${val}</div>`;
+  }
+
+  /* ---------- Mensalista? (reconhecido pelo WhatsApp) ---------- */
+  let planT, planSeq = 0;
+  function renderPlan() {
+    const p = state.plan, box = $('#planNote');
+    $('#summary').innerHTML = summaryHTML();
+    if (!p || state.wait) { box.innerHTML = ''; return; }
+    const name = U.esc(p.plan_name), inc = (p.includes || []).includes(state.service);
+    let cls = 'ok', title = `Mensalista · ${name}`, text = 'Este atendimento está incluso no seu plano.';
+    if (!inc) { cls = 'info'; text = 'Este serviço não faz parte do seu plano e será cobrado no valor avulso.'; }
+    else if (p.situacao === 'tolerancia') { cls = 'warn'; text = 'Incluso no plano, mas a mensalidade venceu. Regularize na barbearia (Pix, dinheiro ou cartão).'; }
+    else if (p.situacao === 'pendente') { cls = 'bad'; title = `Plano ${name} aguardando ativação`; text = 'Seu plano será ativado após o 1º pagamento na barbearia. Por enquanto este horário será cobrado no valor avulso.'; }
+    else if (p.situacao === 'vencido') { cls = 'bad'; title = `Plano ${name} vencido`; text = 'Este horário será cobrado no valor avulso. Renove sua mensalidade na barbearia (Pix, dinheiro ou cartão).'; }
+    if (inc && covered() && p.abertos >= p.max_open) { cls = 'bad'; text = `Você já tem ${p.abertos} horário marcado pelo plano. Mensalistas podem ter ${p.max_open} por vez.`; }
+    box.innerHTML = `<div class="plan-note ${cls}"><b>${title}</b><span>${text}</span></div>`;
+  }
+  async function lookupPlan() {
+    const d = phone.value.replace(/\D/g, ''), seq = ++planSeq;
+    if (d.length < 10) { if (state.plan) { state.plan = null; renderPlan(); } return; }
+    const p = await DB.checkPlan(d).catch(() => null);
+    if (seq !== planSeq) return;
+    state.plan = p; renderPlan();
   }
 
   /* ---------- Telefone ---------- */
@@ -161,6 +188,7 @@
     const v = phone.value.replace(/\D/g, '').slice(0, 11);
     phone.value = v.length > 6 ? `(${v.slice(0,2)}) ${v.slice(2, v.length - 4)}-${v.slice(-4)}`
                : v.length > 2 ? `(${v.slice(0,2)}) ${v.slice(2)}` : v;
+    clearTimeout(planT); planT = setTimeout(lookupPlan, 350);
   });
 
   /* ---------- Confirmar ---------- */
@@ -191,7 +219,7 @@
         $('#waCancel').hidden = false;
       }
       $('#doneSummary').innerHTML = who + summaryHTML();
-      f.reset(); go(4); refresh();
+      f.reset(); state.plan = null; $('#planNote').innerHTML = ''; go(4); refresh();
     } catch (err) {
       $('#formErr').textContent = errMsg(err);
       if (/HORARIO_OCUPADO|HORARIO_LIVRE|FILA_CHEIA/.test(String(err?.message))) refresh();

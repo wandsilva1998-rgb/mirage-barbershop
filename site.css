@@ -286,3 +286,12 @@ h3{font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
 .wa-cancel span{font-size:14px;color:var(--muted);line-height:1.4}
 .wa-cancel b{display:block;font-size:16px;color:var(--ink);font-weight:600}
 .foot nav{flex-wrap:wrap}
+/* Mensalista */
+.summary b.incl{color:var(--ok);font-weight:600}
+.plan-note{display:grid;gap:3px;border-radius:14px;padding:12px 14px;margin:-4px 0 14px;font-size:14px;border:1px solid}
+.plan-note b{font-size:14px;font-weight:600}
+.plan-note span{color:var(--muted);line-height:1.45}
+.plan-note.ok{border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.07)}.plan-note.ok b{color:var(--ok)}
+.plan-note.info{border-color:var(--line2);background:var(--bg)}
+.plan-note.warn{border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.07)}.plan-note.warn b{color:#FBBF24}
+.plan-note.bad{border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.07)}.plan-note.bad b{color:var(--bad)}

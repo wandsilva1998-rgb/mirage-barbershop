@@ -41,7 +41,7 @@ const U = {
 /* ---------- Banco de dados (Supabase) ---------- */
 const CONFIGURED = !SUPABASE_URL.includes("COLE_") && !!window.supabase;
 const sb = CONFIGURED ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-const cache = { bookings: [], blocks: [], finance: [], waitlist: [] };
+const cache = { bookings: [], blocks: [], finance: [], waitlist: [], plans: [], subs: [], pays: [] };
 
 function need() { if (!sb) throw new Error('NAO_CONFIGURADO'); }
 function ok(r) { if (r.error) throw r.error; return r.data; }
@@ -50,6 +50,9 @@ const DB = {
   bookings: () => cache.bookings,
   blocks:   () => cache.blocks,
   waitlist: () => cache.waitlist,
+  plans:    () => cache.plans,
+  subs:     () => cache.subs,
+  pays:     () => cache.pays,
   costs:    () => cache.finance.filter(f => f.kind === 'custo'),
   extras:   () => cache.finance.filter(f => f.kind === 'ganho'),
 
@@ -72,6 +75,11 @@ const DB = {
     return ok(await sb.rpc('create_booking', { p_date: b.date, p_time: b.time, p_service: b.service, p_name: b.name, p_phone: b.phone }));
   },
 
+  async checkPlan(phone) {
+    if (!sb) return null;
+    const r = await sb.rpc('check_plan', { p_phone: phone });
+    return r.error || !r.data?.length ? null : r.data[0];
+  },
   async joinWaitlist(b) {
     need();
     return ok(await sb.rpc('join_waitlist', { p_date: b.date, p_time: b.time, p_service: b.service, p_name: b.name, p_phone: b.phone }));
@@ -85,6 +93,12 @@ const DB = {
       sb.from('waitlist').select('*').eq('status', 'aguardando').order('created_at')
     ]);
     cache.waitlist = w.error ? [] : w.data;
+    const [pl, su, pa] = await Promise.all([
+      sb.from('plans').select('*'), sb.from('subscribers').select('*'), sb.from('sub_payments').select('*')
+    ]);
+    cache.plans = pl.error ? [] : pl.data.map(x => ({ ...x, price: +x.price }));
+    cache.subs = su.error ? [] : su.data;
+    cache.pays = pa.error ? [] : pa.data.map(x => ({ ...x, amount: +x.amount }));
     cache.bookings = ok(a).map(x => ({ ...x, price: +x.price }));
     cache.blocks = ok(b);
     cache.finance = ok(c).map(x => ({ ...x, value: +x.value, desc: x.descr }));
@@ -98,6 +112,20 @@ const DB = {
     need(); ok(await sb.from('bookings').update({ status }).eq('id', id));
     const it = cache.bookings.find(x => x.id === id); if (it) it.status = status;
     if (status === 'cancelado') await this.loadAdmin(); // a fila pode ter assumido a vaga
+  },
+  async addSub(sub) {
+    need();
+    const row = ok(await sb.from('subscribers').insert(sub).select().single());
+    cache.subs.push(row); return row;
+  },
+  async updateSub(id, patch) {
+    need(); ok(await sb.from('subscribers').update(patch).eq('id', id));
+    const it = cache.subs.find(x => x.id === id); if (it) Object.assign(it, patch);
+  },
+  async registerPayment(id, method, amount, date) {
+    need();
+    ok(await sb.rpc('register_payment', { p_sub: id, p_method: method, p_amount: amount, p_date: date }));
+    await this.loadAdmin();
   },
   async removeWait(id) {
     need(); ok(await sb.from('waitlist').update({ status: 'removido' }).eq('id', id));
@@ -138,6 +166,8 @@ function errMsg(e) {
   if (m.includes('NAO_CONFIGURADO')) return 'Agenda ainda não conectada ao banco de dados (ver README).';
   if (m.includes('HORARIO_OCUPADO')) return 'Esse horário acabou de ser ocupado. Escolha outro.';
   if (m.includes('DATA_INVALIDA')) return 'Data inválida.';
+  if (m.includes('PLANO_LIMITE')) return 'Mensalistas podem ter 1 horário marcado por vez. Após o atendimento você já pode marcar o próximo.';
+  if (/duplicate key.*phone|subscribers_phone_key/.test(m)) return 'Esse WhatsApp já está cadastrado como mensalista.';
   if (m.includes('JA_NA_FILA')) return 'Você já está na lista de espera deste horário.';
   if (m.includes('FILA_CHEIA')) return 'A lista de espera deste horário está cheia. Escolha outro.';
   if (m.includes('HORARIO_LIVRE')) return 'Boa notícia: esse horário acabou de ficar livre. Volte e agende direto.';

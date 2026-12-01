@@ -45,6 +45,7 @@
     <button role="tab" aria-selected="true" data-tab="agenda">Agenda</button>
     <button role="tab" aria-selected="false" data-tab="fin">Financeiro</button>
     <button role="tab" aria-selected="false" data-tab="cli">Clientes</button>
+    <button role="tab" aria-selected="false" data-tab="pla">Planos</button>
   </nav>
 
   <!-- AGENDA -->
@@ -157,6 +158,29 @@
 
     <h2 class="sub">Faltas e cancelamentos</h2>
     <ul class="list" id="cliMiss"></ul>
+  </section>
+
+  <!-- PLANOS / MENSALISTAS -->
+  <section class="tab" id="tab-pla" hidden>
+    <div class="kpis" id="plaKpis"></div>
+    <details class="add">
+      <summary>+ Novo mensalista</summary>
+      <form id="subForm" class="grid2" novalidate>
+        <label class="field full">Nome<input name="name" required autocomplete="off"></label>
+        <label class="field full">WhatsApp<input name="phone" type="tel" inputmode="numeric" required placeholder="(41) 99999-9999"></label>
+        <label class="field">Plano<select name="plan"></select></label>
+        <label class="field">Valor pago (R$)<input name="amount" inputmode="decimal"></label>
+        <label class="field full">Pagamento do 1º mês<select name="method">
+          <option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option>
+          <option value="">Ainda não pagou</option></select></label>
+        <p class="err full" id="subErr" role="alert"></p>
+        <button class="btn full">Cadastrar mensalista</button>
+      </form>
+    </details>
+    <div id="plaLists"></div>
+    <h2 class="sub">Planos oferecidos</h2>
+    <ul class="list" id="plaPlans"></ul>
+    <p class="muted pla-note">Para alterar valor ou regras: Supabase → Table Editor → <b>plans</b>.</p>
   </section>
 </div>
 

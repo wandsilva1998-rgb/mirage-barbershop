@@ -171,3 +171,36 @@ body.admin .top{position:sticky;inset:auto;top:0;border-radius:0 0 18px 18px;hei
 .hist .st.concluido{color:var(--ok)}.hist .st.faltou,.hist .st.cancelado{color:var(--bad)}
 #cliGone .entry a,#cliMiss .entry a{flex:none}
 #tab-cli .list{margin-bottom:6px}
+/* ===== Planos / Mensalistas ===== */
+.tabs{gap:4px;padding:6px 10px}
+.tabs button{font-size:13px;padding:10px 4px}
+.tag.plano{background:var(--wood);color:#E4CB9C}
+.neg-t{color:var(--bad)}
+.sub-card{list-style:none;background:#fff;border:1px solid rgba(33,30,25,.07);border-left:3px solid var(--ok);border-radius:16px;padding:14px;display:grid;gap:10px}
+.sub-card.tolerancia{border-left-color:#C9932B}.sub-card.vencido{border-left-color:var(--bad)}
+.sc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sc-top b{display:block;font-weight:600;font-size:15px}
+.sc-top small{font-size:12.5px;color:var(--muted)}
+.st-pill{flex:none;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#DCE8D6;color:#3F6338}
+.st-pill.tolerancia{background:#F6E7C7;color:#8A5E12}.st-pill.vencido{background:#F3D9D3;color:#94493A}
+.sc-stats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted)}
+.sc-stats b{color:var(--ink);font-weight:600}
+.sc-next{font-size:12.5px;color:var(--bronze-d)}
+.sc-actions{display:flex;flex-wrap:wrap;gap:6px}
+.sc-actions .btn-sm,.sc-actions .btn-ghost{min-height:40px}
+.btn-ghost.danger{color:var(--bad)}
+.pay-form{display:grid;gap:8px;background:var(--ivory);border-radius:14px;padding:12px}
+.pay-form .seg{margin:0;background:#fff}
+.grid2.nopad{padding:0}
+.pla-note{font-size:12.5px;margin-top:8px}
+/* Telas estreitas (320px) */
+body.admin{overflow-x:clip}
+.tab,.tab *{min-width:0}
+.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpis b{font-size:clamp(15px,4.8vw,20px);white-space:nowrap}
+.kpis div{padding:10px 8px}
+.seg button{white-space:nowrap;padding-inline:6px}
+body.admin .tab{max-width:100%;overflow-x:clip}
+body.admin select{max-width:100%;text-overflow:ellipsis}
+.sub-card.pendente{border-left-color:#8A8174}
+.st-pill.pendente{background:#ECE7DF;color:#5C554B}

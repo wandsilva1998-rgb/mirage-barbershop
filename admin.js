@@ -27,7 +27,7 @@
   /* Ações com tratamento de erro */
   async function act(fn) {
     try { await fn(); } catch (e) { toast(errMsg(e)); }
-    renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients();
+    renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients(); if (!$('#tab-pla').hidden) renderPlans();
   }
   function toast(msg) {
     let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'alert'); document.body.appendChild(t); }
@@ -40,7 +40,9 @@
     $('#tab-agenda').hidden = b.dataset.tab !== 'agenda';
     $('#tab-fin').hidden = b.dataset.tab !== 'fin';
     $('#tab-cli').hidden = b.dataset.tab !== 'cli';
-    if (b.dataset.tab === 'fin') renderFin(); else if (b.dataset.tab === 'cli') renderClients(); else renderAgenda();
+    $('#tab-pla').hidden = b.dataset.tab !== 'pla';
+    const t = b.dataset.tab;
+    if (t === 'fin') renderFin(); else if (t === 'cli') renderClients(); else if (t === 'pla') renderPlans(); else renderAgenda();
   }));
 
   /* =================== AGENDA =================== */
@@ -83,7 +85,7 @@
         <span class="t">${b.time}</span>
         <div class="who"><b>${U.esc(b.name)}${b.status !== 'agendado' ? `<span class="tag ${b.status}">${STATUS[b.status]}</span>` : ''}${b.from_waitlist ? '<span class="tag fila">Veio da fila</span>' : ''}</b>
           <small>${s ? s.name : b.service}${ph ? ` · <a href="${waLink(b)}" target="_blank" rel="noopener">${b.from_waitlist && b.status === 'agendado' ? 'Avisar que a vaga é dele' : 'WhatsApp'}</a>` : ''}</small></div>
-        <span class="p">${U.money(b.price)}</span>
+        <span class="p">${b.plan ? '<span class="tag plano">Plano</span>' : U.money(b.price)}</span>
         <div class="ops">${b.status === 'agendado'
           ? `<button class="ok" data-act="concluido" data-id="${b.id}">Concluir</button>
              <button data-act="faltou" data-id="${b.id}">Faltou</button>
@@ -388,6 +390,119 @@
   }));
   $('#cliSearch').addEventListener('input', e => { cQuery = e.target.value; renderClients(); });
 
+  /* =================== PLANOS / MENSALISTAS =================== */
+  const METHOD = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão' };
+  const addDays = (iso, n) => { const d = U.parse(iso); d.setDate(d.getDate() + n); return U.iso(d); };
+  const dm = iso => { const d = U.parse(iso); return `${U.pad(d.getDate())}/${U.pad(d.getMonth() + 1)}`; };
+  let openPay = null, confirmCancel = null;
+
+  function subInfo(s) {
+    const today = U.iso(new Date()), plan = DB.plans().find(p => p.id === s.plan_id) || { name: s.plan_id, price: 0, grace_days: 5 };
+    const hasPay = DB.pays().some(p => p.subscriber_id === s.id);
+    const st = !hasPay ? 'pendente' : s.paid_until >= today ? 'em_dia' : addDays(s.paid_until, plan.grace_days) >= today ? 'tolerancia' : 'vencido';
+    const from30 = addDays(today, -30);
+    const cuts = DB.bookings().filter(b => b.subscriber_id === s.id && b.status === 'concluido' && b.date >= from30).length;
+    const paid = DB.pays().filter(p => p.subscriber_id === s.id && p.date >= from30).reduce((a, p) => a + p.amount, 0);
+    const next = DB.bookings().filter(b => b.subscriber_id === s.id && b.status === 'agendado' && b.date >= today)
+      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+    return { plan, st, cuts, paid, next, days: Math.round((U.parse(s.paid_until) - U.parse(today)) / 864e5) };
+  }
+
+  function remindLink(s, i) {
+    const first = s.name.split(' ')[0];
+    const msg = i.st === 'pendente'
+      ? `Olá, ${first}! Seu cadastro no plano ${i.plan.name} da Mirage Barbershop está pronto. Para ativar os cortes ilimitados, é só fazer o 1º pagamento na barbearia: Pix, dinheiro ou cartão.`
+      : i.st === 'em_dia'
+      ? `Olá, ${first}! Seu plano ${i.plan.name} na Mirage Barbershop vence em ${dm(s.paid_until)}. O pagamento é feito na barbearia: Pix, dinheiro ou cartão. Até logo!`
+      : `Olá, ${first}! Seu plano ${i.plan.name} na Mirage Barbershop venceu em ${dm(s.paid_until)}. Para continuar com cortes ilimitados, é só renovar na barbearia: Pix, dinheiro ou cartão.`;
+    return `https://wa.me/55${s.phone}?text=${encodeURIComponent(msg)}`;
+  }
+
+  function subCard(s) {
+    const i = subInfo(s), label = { em_dia: 'Em dia', tolerancia: 'Tolerância', vencido: 'Vencido', pendente: 'Aguardando 1º pagamento' }[i.st];
+    const when = i.st === 'pendente' ? 'plano inativo até o 1º pagamento' : i.st === 'em_dia' ? `vence ${dm(s.paid_until)}${i.days <= 7 ? ` (em ${i.days} ${i.days === 1 ? 'dia' : 'dias'})` : ''}` : `venceu ${dm(s.paid_until)}`;
+    const perCut = i.cuts ? U.money(i.paid / i.cuts) + '/corte' : '—';
+    return `<li class="sub-card ${i.st}">
+      <div class="sc-top"><div><b>${U.esc(s.name)}</b><small>${U.esc(i.plan.name)} · ${when}</small></div><span class="st-pill ${i.st}">${label}</span></div>
+      <div class="sc-stats"><span><b>${i.cuts}</b> cortes em 30 dias</span><span><b>${U.money(i.paid)}</b> pagos</span><span><b>${perCut}</b></span></div>
+      ${i.next ? `<p class="sc-next">Próximo horário: ${dm(i.next.date)} às ${i.next.time}</p>` : ''}
+      ${openPay === s.id ? `<form class="pay-form" data-pay="${s.id}">
+          <div class="seg" role="radiogroup">${Object.entries(METHOD).map(([k, v], n) => `<button type="button" data-m="${k}" aria-pressed="${n === 0}">${v}</button>`).join('')}</div>
+          <div class="grid2 nopad"><label class="field">Valor (R$)<input name="amount" inputmode="decimal" value="${String(i.plan.price).replace('.', ',')}"></label>
+          <label class="field">Data<input name="date" type="date" value="${U.iso(new Date())}"></label></div>
+          <div class="sc-actions"><button type="button" class="btn-ghost btn-sm" data-paycancel>Voltar</button><button class="btn btn-sm">Confirmar pagamento</button></div>
+        </form>` : `<div class="sc-actions">
+          <button class="btn btn-sm" data-openpay="${s.id}">Registrar pagamento</button>
+          <a class="btn-ghost btn-sm" href="${remindLink(s, i)}" target="_blank" rel="noopener">${i.st === 'em_dia' ? 'Lembrar' : 'Cobrar'}</a>
+          <button class="btn-ghost btn-sm danger" data-cancelsub="${s.id}">${confirmCancel === s.id ? 'Confirmar?' : 'Cancelar plano'}</button>
+        </div>`}
+    </li>`;
+  }
+
+  function renderPlans() {
+    const subs = DB.subs().filter(s => s.status === 'ativo'), info = subs.map(s => [s, subInfo(s)]);
+    const late = info.filter(([, i]) => i.st !== 'em_dia').sort((a, b) => a[0].paid_until.localeCompare(b[0].paid_until));
+    const soon = info.filter(([, i]) => i.st === 'em_dia' && i.days <= 7).sort((a, b) => a[0].paid_until.localeCompare(b[0].paid_until));
+    const okk = info.filter(([, i]) => i.st === 'em_dia' && i.days > 7).sort((a, b) => a[0].name.localeCompare(b[0].name));
+    const mrr = info.filter(([, i]) => i.st === 'em_dia' || i.st === 'tolerancia').reduce((a, [, i]) => a + i.plan.price, 0);
+    $('#plaKpis').innerHTML = `<div><span>Mensalistas</span><b>${subs.length}</b></div>
+      <div><span>Receita/mês</span><b>${U.money(mrr)}</b></div>
+      <div><span>Pendências</span><b class="${late.length ? 'neg-t' : ''}">${late.length}</b></div>`;
+    const block = (t, arr, empty) => `<h2 class="sub">${t}</h2><ul class="list">${arr.length ? arr.map(([s]) => subCard(s)).join('') : `<li class="empty">${empty}</li>`}</ul>`;
+    $('#plaLists').innerHTML = (subs.length ? '' : '<p class="empty" style="margin-top:16px">Nenhum mensalista ainda. Toque em "+ Novo mensalista".</p>')
+      + (late.length ? block('Pendentes, vencidos e em tolerância', late) : '')
+      + (soon.length ? block('Vencem nos próximos 7 dias', soon) : '')
+      + (okk.length ? block('Em dia', okk) : '');
+    $('#plaPlans').innerHTML = DB.plans().filter(p => p.active).map(p => `<li class="entry"><div><b>${U.esc(p.name)}</b>
+      <small>Inclui: ${(p.includes || []).map(id => U.esc(U.svc(id)?.name || id)).join(', ')} · ${p.max_open} horário por vez · ${p.grace_days} dias de tolerância</small></div>
+      <span class="v">${U.money(p.price)}/mês</span></li>`).join('') || '<li class="empty">Nenhum plano. Rode o arquivo mensalistas.sql no Supabase.</li>';
+    const f = $('#subForm'), cur = f.plan.value;
+    f.plan.innerHTML = DB.plans().filter(p => p.active).map(p => `<option value="${U.esc(p.id)}">${U.esc(p.name)} — ${U.money(p.price)}</option>`).join('');
+    if (cur) f.plan.value = cur;
+    if (!f.amount.value) { const p = DB.plans().find(x => x.id === f.plan.value); if (p) f.amount.value = String(p.price).replace('.', ','); }
+  }
+
+  const parseMoney = v => parseFloat(String(v).replace(/\./g, '').replace(',', '.'));
+  $('#subForm').plan.addEventListener('change', e => { const p = DB.plans().find(x => x.id === e.target.value); if (p) e.target.form.amount.value = String(p.price).replace('.', ','); });
+  $('#subForm').phone.addEventListener('input', e => {
+    const v = e.target.value.replace(/\D/g, '').slice(0, 11);
+    e.target.value = v.length > 6 ? `(${v.slice(0,2)}) ${v.slice(2, v.length - 4)}-${v.slice(-4)}` : v.length > 2 ? `(${v.slice(0,2)}) ${v.slice(2)}` : v;
+  });
+  $('#subForm').addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target, err = $('#subErr');
+    const name = f.name.value.trim(), phone = f.phone.value.replace(/\D/g, ''), amount = parseMoney(f.amount.value), method = f.method.value;
+    if (name.length < 2) return err.textContent = 'Informe o nome.';
+    if (phone.length < 10) return err.textContent = 'Informe o WhatsApp com DDD.';
+    if (method && !(amount > 0)) return err.textContent = 'Informe o valor pago.';
+    err.textContent = '';
+    act(async () => {
+      const today = U.iso(new Date());
+      const row = await DB.addSub({ name, phone, plan_id: f.plan.value, start_date: today, paid_until: addDays(today, -1), status: 'ativo' });
+      if (method) await DB.registerPayment(row.id, method, amount, today);
+      f.reset(); f.closest('details').open = false;
+      toast(method ? `${name} cadastrado. Plano válido por 1 mês.` : `${name} cadastrado. Registre o pagamento para ativar o plano.`);
+    });
+  });
+  $('#plaLists').addEventListener('click', e => {
+    const t = e.target;
+    if (t.closest('[data-openpay]')) { openPay = t.closest('[data-openpay]').dataset.openpay; confirmCancel = null; return renderPlans(); }
+    if (t.closest('[data-paycancel]')) { openPay = null; return renderPlans(); }
+    const m = t.closest('.pay-form [data-m]');
+    if (m) { m.parentElement.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x === m)); return; }
+    const c = t.closest('[data-cancelsub]');
+    if (c) {
+      if (confirmCancel !== c.dataset.cancelsub) { confirmCancel = c.dataset.cancelsub; return renderPlans(); }
+      confirmCancel = null; act(() => DB.updateSub(c.dataset.cancelsub, { status: 'cancelado' }));
+    }
+  });
+  $('#plaLists').addEventListener('submit', e => {
+    const f = e.target.closest('.pay-form'); if (!f) return; e.preventDefault();
+    const method = f.querySelector('[data-m][aria-pressed="true"]').dataset.m, amount = parseMoney(f.amount.value), date = f.date.value;
+    if (!(amount > 0) || !date) return toast('Informe valor e data.');
+    const s = DB.subs().find(x => x.id === f.dataset.pay); openPay = null;
+    act(async () => { await DB.registerPayment(f.dataset.pay, method, amount, date); toast(`Pagamento de ${s?.name || ''} registrado (${METHOD[method]}).`); });
+  });
+
   let started = false;
   async function init() {
     if (started) return; started = true;
@@ -402,18 +517,18 @@
     let t;
     const reload = () => {
       clearTimeout(t); t = setTimeout(async () => {
-        try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients(); } catch {}
+        try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients(); if (!$('#tab-pla').hidden) renderPlans(); } catch {}
       }, 400);
     };
     sb.channel('waitlist').on('postgres_changes', { event: '*', schema: 'public', table: 'waitlist' }, reload).subscribe();
     sb.channel('bookings').on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
       clearTimeout(t); t = setTimeout(async () => {
-        try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients(); } catch {}
+        try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients(); if (!$('#tab-pla').hidden) renderPlans(); } catch {}
       }, 400);
     }).subscribe(st => $('#live').classList.toggle('on', st === 'SUBSCRIBED'));
     document.addEventListener('visibilitychange', async () => {
       if (document.hidden) return;
-      try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients(); } catch {}
+      try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients(); if (!$('#tab-pla').hidden) renderPlans(); } catch {}
     });
   }
 
