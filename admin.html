@@ -44,6 +44,7 @@
   <nav class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-tab="agenda">Agenda</button>
     <button role="tab" aria-selected="false" data-tab="fin">Financeiro</button>
+    <button role="tab" aria-selected="false" data-tab="cli">Clientes</button>
   </nav>
 
   <!-- AGENDA -->
@@ -128,6 +129,34 @@
 
     <h2 class="sub">Lançamentos do período</h2>
     <ul class="list" id="finList"></ul>
+  </section>
+
+  <!-- CLIENTES -->
+  <section class="tab" id="tab-cli" hidden>
+    <div class="seg" role="group" aria-label="Período">
+      <button data-cper="1" aria-pressed="false">Este mês</button>
+      <button data-cper="3" aria-pressed="false">3 meses</button>
+      <button data-cper="0" aria-pressed="true">Tudo</button>
+    </div>
+    <div class="kpis" id="cliKpis"></div>
+    <label class="field cli-search">Buscar cliente
+      <input id="cliSearch" type="search" placeholder="Nome ou WhatsApp" autocomplete="off">
+    </label>
+    <div class="cli-head">
+      <h2 class="sub">Ranking</h2>
+      <div class="seg mini" role="group" aria-label="Ordenar por">
+        <button data-csort="total" aria-pressed="true">Gasto</button>
+        <button data-csort="visits" aria-pressed="false">Visitas</button>
+      </div>
+    </div>
+    <ol class="list cli-list" id="cliList"></ol>
+
+    <h2 class="sub">Clientes sumidos</h2>
+    <p class="muted cli-note">Vinham com frequência e não aparecem há mais de 35 dias. Chame de volta pelo WhatsApp.</p>
+    <ul class="list" id="cliGone"></ul>
+
+    <h2 class="sub">Faltas e cancelamentos</h2>
+    <ul class="list" id="cliMiss"></ul>
   </section>
 </div>
 

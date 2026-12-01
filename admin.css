@@ -140,3 +140,34 @@ body.admin .top{position:sticky;inset:auto;top:0;border-radius:0 0 18px 18px;hei
 .wait-group small{font-size:12.5px;color:var(--muted)}
 .wait-group a{color:var(--bronze)}
 .wrm{font-size:12px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);min-height:36px}
+/* ===== Aba Clientes ===== */
+.tabs button{padding:11px 6px}
+.cli-search{margin:6px 0 4px}
+.cli-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+.cli-head .sub{margin:12px 0 10px}
+.seg.mini{margin:0;padding:3px}.seg.mini button{padding:7px 12px;font-size:13px}
+.cli-note{font-size:13px;margin:-4px 0 10px}
+.cli{list-style:none;background:#fff;border:1px solid rgba(33,30,25,.07);border-radius:16px;overflow:hidden}
+.cli summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px;min-height:56px}
+.cli summary::-webkit-details-marker{display:none}
+.cli .pos{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--ivory);font-weight:700;font-size:13px;color:var(--muted)}
+.cli .pos.podium{background:var(--wood);color:var(--bronze-l)}
+.cli .who b{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-weight:600;font-size:15px}
+.cli .who small{display:block;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.cli .amt{font-weight:700;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.badge{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:6px;line-height:1.5}
+.badge.vip{background:var(--wood);color:#E4CB9C}
+.badge.fiel{background:#DCE8D6;color:#3F6338}
+.badge.novo{background:#E3E9F4;color:#3B5683}
+.cli-det{padding:0 14px 14px;border-top:1px solid var(--line);animation:pop2 .25s ease both}
+.cli-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.cli-stats div{background:var(--ivory);border-radius:12px;padding:10px}
+.cli-stats span{display:block;font-size:11.5px;color:var(--muted)}
+.cli-stats b{font-weight:700;font-size:15px}
+.hist{list-style:none;display:grid;margin-bottom:12px}
+.hist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;font-size:13px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.hist li:last-child{border:0}
+.hist .st{font-size:11.5px;font-weight:600;color:var(--muted)}
+.hist .st.concluido{color:var(--ok)}.hist .st.faltou,.hist .st.cancelado{color:var(--bad)}
+#cliGone .entry a,#cliMiss .entry a{flex:none}
+#tab-cli .list{margin-bottom:6px}

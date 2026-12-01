@@ -27,7 +27,7 @@
   /* Ações com tratamento de erro */
   async function act(fn) {
     try { await fn(); } catch (e) { toast(errMsg(e)); }
-    renderAgenda(); if (!$('#tab-fin').hidden) renderFin();
+    renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients();
   }
   function toast(msg) {
     let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'alert'); document.body.appendChild(t); }
@@ -39,7 +39,8 @@
     document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
     $('#tab-agenda').hidden = b.dataset.tab !== 'agenda';
     $('#tab-fin').hidden = b.dataset.tab !== 'fin';
-    if (b.dataset.tab === 'fin') renderFin(); else renderAgenda();
+    $('#tab-cli').hidden = b.dataset.tab !== 'cli';
+    if (b.dataset.tab === 'fin') renderFin(); else if (b.dataset.tab === 'cli') renderClients(); else renderAgenda();
   }));
 
   /* =================== AGENDA =================== */
@@ -274,6 +275,119 @@
     act(() => DB.deleteEntry(b.dataset.del));
   });
 
+  /* =================== CLIENTES =================== */
+  let cPer = 0, cSort = 'total', cQuery = '';
+  const keyOf = b => (b.phone && b.phone.length >= 10) ? b.phone : 'n:' + (b.name || '').trim().toLowerCase();
+  const daysBetween = (a, b) => Math.round((U.parse(b) - U.parse(a)) / 864e5);
+  const fmtDate = iso => { const d = U.parse(iso); return `${U.pad(d.getDate())}/${U.pad(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)}`; };
+  const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  function buildClients() {
+    const todayIso = U.iso(new Date());
+    let from = '0000-00-00';
+    if (cPer) { const d = new Date(); d.setHours(0,0,0,0); if (cPer === 1) d.setDate(1); else d.setMonth(d.getMonth() - 3); from = U.iso(d); }
+    const map = new Map();
+    DB.bookings().forEach(b => {
+      const k = keyOf(b);
+      if (!map.has(k)) map.set(k, { key: k, name: b.name, phone: b.phone || '', all: [] });
+      const c = map.get(k); c.all.push(b);
+      if (b.date >= (c._ld || '')) { c._ld = b.date; c.name = b.name; } // nome mais recente
+    });
+    const list = [...map.values()].map(c => {
+      const done = c.all.filter(b => b.status === 'concluido').sort((a, b) => a.date.localeCompare(b.date));
+      const inPer = done.filter(b => b.date >= from && b.date <= todayIso);
+      const svcCount = {}; done.forEach(b => svcCount[b.service] = (svcCount[b.service] || 0) + 1);
+      const fav = Object.entries(svcCount).sort((a, b) => b[1] - a[1])[0];
+      const last = done.length ? done[done.length - 1].date : null;
+      const gaps = done.slice(1).map((b, i) => daysBetween(done[i].date, b.date));
+      return {
+        ...c, done, visits: inPer.length, total: inPer.reduce((s, b) => s + +b.price, 0),
+        allVisits: done.length, allTotal: done.reduce((s, b) => s + +b.price, 0),
+        avg: inPer.length ? inPer.reduce((s, b) => s + +b.price, 0) / inPer.length : 0,
+        fav: fav ? (U.svc(fav[0])?.name || fav[0]) : '—', last,
+        since: last ? daysBetween(last, todayIso) : null,
+        every: gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null,
+        recent90: done.filter(b => daysBetween(b.date, todayIso) <= 90).length,
+        faltas: c.all.filter(b => b.status === 'faltou').length,
+        cancel: c.all.filter(b => b.status === 'cancelado').length,
+        upcoming: c.all.some(b => b.status === 'agendado' && b.date >= todayIso)
+      };
+    });
+    // Selos
+    const ranked = list.filter(c => c.allTotal > 0).sort((a, b) => b.allTotal - a.allTotal);
+    const vipN = Math.max(1, Math.ceil(ranked.length * 0.1));
+    const vip = new Set(ranked.slice(0, ranked.length >= 5 ? vipN : 0).map(c => c.key));
+    list.forEach(c => {
+      c.badges = [];
+      if (vip.has(c.key)) c.badges.push(['vip', 'VIP']);
+      if (c.recent90 >= 3) c.badges.push(['fiel', 'Fiel']);
+      if (c.allVisits === 1) c.badges.push(['novo', 'Novo']);
+    });
+    return list;
+  }
+
+  function waBack(c) {
+    const first = (c.name || '').split(' ')[0];
+    const msg = `Olá, ${first}! Aqui é da Mirage Barbershop. Faz um tempinho que você não passa por aqui. Bora renovar o visual? Agende seu horário pelo nosso site.`;
+    return `https://wa.me/55${c.phone}?text=${encodeURIComponent(msg)}`;
+  }
+
+  function renderClients() {
+    const all = buildClients();
+    const active = all.filter(c => c.visits > 0);
+    const total = active.reduce((s, c) => s + c.total, 0), visits = active.reduce((s, c) => s + c.visits, 0);
+    $('#cliKpis').innerHTML = `
+      <div><span>Clientes</span><b>${active.length}</b></div>
+      <div><span>Ticket médio</span><b>${U.money(visits ? total / visits : 0)}</b></div>
+      <div><span>Voltaram</span><b>${active.length ? Math.round(active.filter(c => c.allVisits > 1).length / active.length * 100) : 0}%</b></div>`;
+
+    const q = norm(cQuery.trim()), qd = cQuery.replace(/\D/g, '');
+    let rank = (q ? all.filter(c => c.allVisits > 0 && (norm(c.name).includes(q) || (qd.length >= 3 && c.phone.includes(qd)))) : active)
+      .sort((a, b) => cSort === 'visits' ? (b.visits - a.visits || b.total - a.total) : (b.total - a.total || b.visits - a.visits));
+    $('#cliList').innerHTML = rank.length ? rank.slice(0, 100).map((c, i) => `
+      <li class="cli">
+        <details>
+          <summary>
+            <span class="pos ${i < 3 && !q ? 'podium' : ''}">${i + 1}</span>
+            <div class="who"><b>${U.esc(c.name)}${c.badges.map(([k, t]) => `<span class="badge ${k}">${t}</span>`).join('')}</b>
+              <small>${c.visits} ${c.visits === 1 ? 'visita' : 'visitas'} · ${U.esc(c.fav)}${c.last ? ' · última ' + fmtDate(c.last) : ''}</small></div>
+            <span class="amt">${U.money(c.total)}</span>
+          </summary>
+          <div class="cli-det">
+            <div class="cli-stats">
+              <div><span>Ticket médio</span><b>${U.money(c.avg)}</b></div>
+              <div><span>Vem a cada</span><b>${c.every ? c.every + ' dias' : '—'}</b></div>
+              <div><span>Total geral</span><b>${U.money(c.allTotal)}</b></div>
+              <div><span>Faltas</span><b>${c.faltas}</b></div>
+            </div>
+            <ul class="hist">${c.all.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 12).map(b =>
+              `<li><span>${fmtDate(b.date)} · ${b.time}</span><span>${U.esc(U.svc(b.service)?.name || b.service)}</span><span class="st ${b.status}">${STATUS[b.status]}</span></li>`).join('')}</ul>
+            ${c.phone ? `<a class="btn-ghost btn-sm" href="https://wa.me/55${U.esc(c.phone)}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ''}
+          </div>
+        </details>
+      </li>`).join('') : `<li class="empty">${q ? 'Nenhum cliente encontrado.' : 'Ainda não há atendimentos concluídos neste período. Toque em "Concluir" na agenda após cada corte.'}</li>`;
+
+    const gone = all.filter(c => c.allVisits >= 2 && c.since >= 35 && !c.upcoming && c.phone).sort((a, b) => b.allTotal - a.allTotal);
+    $('#cliGone').innerHTML = gone.length ? gone.map(c => `
+      <li class="entry"><div><b>${U.esc(c.name)}</b><small>${c.since} dias sem vir · ${c.allVisits} visitas · ${U.money(c.allTotal)}</small></div>
+        <a class="btn-ghost btn-sm" href="${waBack(c)}" target="_blank" rel="noopener">Chamar</a></li>`).join('')
+      : '<li class="empty">Nenhum cliente sumido. Ótimo sinal.</li>';
+
+    const miss = all.filter(c => c.faltas || c.cancel).sort((a, b) => (b.faltas * 2 + b.cancel) - (a.faltas * 2 + a.cancel)).slice(0, 20);
+    $('#cliMiss').innerHTML = miss.length ? miss.map(c => `
+      <li class="entry"><div><b>${U.esc(c.name)}</b><small>${c.faltas} ${c.faltas === 1 ? 'falta' : 'faltas'} · ${c.cancel} ${c.cancel === 1 ? 'cancelamento' : 'cancelamentos'} · ${c.allVisits} concluídos</small></div>
+        ${c.phone ? `<a class="btn-ghost btn-sm" href="https://wa.me/55${U.esc(c.phone)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</li>`).join('')
+      : '<li class="empty">Nenhuma falta registrada.</li>';
+  }
+
+  document.querySelectorAll('[data-cper]').forEach(b => b.addEventListener('click', () => {
+    cPer = +b.dataset.cper; document.querySelectorAll('[data-cper]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderClients();
+  }));
+  document.querySelectorAll('[data-csort]').forEach(b => b.addEventListener('click', () => {
+    cSort = b.dataset.csort; document.querySelectorAll('[data-csort]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderClients();
+  }));
+  $('#cliSearch').addEventListener('input', e => { cQuery = e.target.value; renderClients(); });
+
   let started = false;
   async function init() {
     if (started) return; started = true;
@@ -288,18 +402,18 @@
     let t;
     const reload = () => {
       clearTimeout(t); t = setTimeout(async () => {
-        try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); } catch {}
+        try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients(); } catch {}
       }, 400);
     };
     sb.channel('waitlist').on('postgres_changes', { event: '*', schema: 'public', table: 'waitlist' }, reload).subscribe();
     sb.channel('bookings').on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
       clearTimeout(t); t = setTimeout(async () => {
-        try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); } catch {}
+        try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients(); } catch {}
       }, 400);
     }).subscribe(st => $('#live').classList.toggle('on', st === 'SUBSCRIBED'));
     document.addEventListener('visibilitychange', async () => {
       if (document.hidden) return;
-      try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); } catch {}
+      try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); if (!$('#tab-cli').hidden) renderClients(); } catch {}
     });
   }
 
