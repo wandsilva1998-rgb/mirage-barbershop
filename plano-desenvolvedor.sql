@@ -14,6 +14,9 @@ insert into plans (id, name, price, includes, max_open, grace_days, courtesy)
 values ('desenvolvedor', 'Desenvolvedor', 0, '{corte}', 1, 0, true)
 on conflict (id) do update set courtesy = true, price = 0;
 
+-- Desenvolvedor: todos os serviços cadastrados
+update plans set includes = (select array_agg(id order by sort) from services) where id = 'desenvolvedor';
+
 -- Situação do plano (cortesia nunca vence)
 drop function if exists check_plan(text);
 create function check_plan(p_phone text)
