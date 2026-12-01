@@ -55,6 +55,33 @@
       <div><b id="agDate"></b><button class="link" id="agToday">Hoje</button></div>
       <button aria-label="Próximo dia" data-shift="1"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
+    <div class="quick">
+      <button class="btn" id="btnNow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>Atender agora</button>
+      <button class="btn-ghost" id="btnFit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Encaixar horário</button>
+    </div>
+    <form id="regForm" class="reg" hidden novalidate>
+      <div class="reg-head"><b id="regTitle">Atender agora</b><button type="button" class="link" id="regClose">Fechar</button></div>
+      <div class="grid2 nopad">
+        <label class="field">Horário<select name="time"></select></label>
+        <label class="field">Serviço<select name="service"></select></label>
+        <label class="field full">WhatsApp <small class="opt">(opcional, reconhece mensalistas)</small><input name="phone" type="tel" inputmode="numeric" placeholder="(41) 99999-9999" autocomplete="off"></label>
+        <label class="field full">Nome<input name="name" autocomplete="off"></label>
+      </div>
+      <div id="regPlan"></div>
+      <div id="regWarn"></div>
+      <label class="check-row"><input type="checkbox" name="done" checked><span>Já atendido (registrar como concluído)</span></label>
+      <div id="regPay">
+        <span class="lbl">Forma de pagamento</span>
+        <div class="seg" role="radiogroup" aria-label="Forma de pagamento">
+          <button type="button" data-pm="pix" aria-pressed="true">Pix</button>
+          <button type="button" data-pm="dinheiro" aria-pressed="false">Dinheiro</button>
+          <button type="button" data-pm="cartao" aria-pressed="false">Cartão</button>
+        </div>
+      </div>
+      <div class="reg-total" id="regTotal"></div>
+      <p class="err" id="regErr" role="alert"></p>
+      <button class="btn btn-lg reg-submit">Registrar atendimento</button>
+    </form>
     <div class="kpis">
       <div><span>Agendados</span><b id="kCount">0</b></div>
       <div><span>Faturado</span><b id="kDone">R$ 0</b></div>
@@ -73,17 +100,6 @@
       </div>
       <p class="block-legend"><i class="lg free"></i>Livre <i class="lg blk"></i>Bloqueado <i class="lg bkd"></i>Com cliente</p>
     </div>
-    <details class="add">
-      <summary>+ Encaixar cliente (agendamento manual)</summary>
-      <form id="manualForm" class="grid2">
-        <label class="field">Horário<select name="time" required></select></label>
-        <label class="field">Serviço<select name="service" required></select></label>
-        <label class="field full">Nome<input name="name" required></label>
-        <label class="field full">WhatsApp<input name="phone" type="tel" inputmode="numeric"></label>
-        <p class="err full" id="manualErr" role="alert"></p>
-        <button class="btn full">Adicionar</button>
-      </form>
-    </details>
   </section>
 
   <!-- FINANCEIRO -->

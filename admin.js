@@ -83,8 +83,8 @@
       const s = U.svc(b.service), ph = b.phone || '';
       return `<li class="appt ${b.status}">
         <span class="t">${b.time}</span>
-        <div class="who"><b>${U.esc(b.name)}${b.status !== 'agendado' ? `<span class="tag ${b.status}">${STATUS[b.status]}</span>` : ''}${b.from_waitlist ? '<span class="tag fila">Veio da fila</span>' : ''}</b>
-          <small>${s ? s.name : b.service}${ph ? ` · <a href="${waLink(b)}" target="_blank" rel="noopener">${b.from_waitlist && b.status === 'agendado' ? 'Avisar que a vaga é dele' : 'WhatsApp'}</a>` : ''}</small></div>
+        <div class="who"><b>${U.esc(b.name)}${b.status !== 'agendado' ? `<span class="tag ${b.status}">${STATUS[b.status]}</span>` : ''}${b.from_waitlist ? '<span class="tag fila">Veio da fila</span>' : ''}${b.origin === 'balcao' ? '<span class="tag orig">Na hora</span>' : b.origin === 'manual' ? '<span class="tag orig">Encaixe</span>' : ''}</b>
+          <small>${s ? s.name : b.service}${b.pay_method ? ' · ' + ({ pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão' }[b.pay_method] || '') : ''}${ph ? ` · <a href="${waLink(b)}" target="_blank" rel="noopener">${b.from_waitlist && b.status === 'agendado' ? 'Avisar que a vaga é dele' : 'WhatsApp'}</a>` : ''}</small></div>
         <span class="p">${b.courtesy ? `<span class="tag gold">${U.esc(planOfBooking(b))}</span><small class="cort">${U.money(b.price)} cortesia</small>` : b.plan ? '<span class="tag plano">Plano</span>' : U.money(b.price)}</span>
         <div class="ops">${b.status === 'agendado'
           ? `<button class="ok" data-act="concluido" data-id="${b.id}">Concluir</button>
@@ -93,7 +93,7 @@
           : `<button data-act="agendado" data-id="${b.id}">Desfazer</button>`}</div>
       </li>`;
     }).join('') : '<li class="empty">Nenhum agendamento neste dia.</li>';
-    renderWait(); fillManual(); renderBlocks();
+    renderWait(); renderBlocks(); if (!rf.hidden) fillReg();
   }
 
   function planOfBooking(b) {
@@ -176,23 +176,105 @@
   }));
   $('#agToday').addEventListener('click', () => { agDate = U.iso(new Date()); renderAgenda(); });
 
-  /* Encaixe manual */
-  function fillManual() {
-    const f = $('#manualForm'), h = CONFIG.hours[U.parse(agDate).getDay()] || ['08:00', '20:00'];
-    const busy = busyRanges(agDate); let opts = '';
-    for (let m = U.toMin(h[0]); m < U.toMin(h[1]); m += CONFIG.slotMinutes)
-      if (!busy.some(([s, e]) => m >= s && m < e)) opts += `<option>${U.toTime(m)}</option>`;
-    f.time.innerHTML = opts || '<option value="">Sem horários</option>';
-    f.service.innerHTML = CONFIG.services.map(s => `<option value="${s.id}">${s.name} — ${U.money(s.price)}</option>`).join('');
+  /* =================== ATENDER AGORA / ENCAIXE =================== */
+  const reg = { mode: 'now', plan: null, method: 'pix', seq: 0 };
+  const rf = $('#regForm');
+  function dayHours(iso) { return CONFIG.hours[U.parse(iso).getDay()] || ['08:00', '20:00']; }
+  function regDate() { return reg.mode === 'now' ? U.iso(new Date()) : agDate; }
+  function nowSlot() { const d = new Date(); return U.toTime(Math.floor((d.getHours() * 60 + d.getMinutes()) / 30) * 30); }
+
+  function openReg(mode) {
+    reg.mode = mode; reg.plan = null;
+    if (mode === 'now') { agDate = U.iso(new Date()); renderAgenda(); }
+    rf.reset(); rf.hidden = false;
+    rf.done.checked = mode === 'now';
+    $('#regTitle').textContent = mode === 'now' ? 'Atender agora' : `Encaixar · ${U.longDate(agDate)}`;
+    fillReg(mode === 'now' ? nowSlot() : null);
+    rf.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => rf.service.focus({ preventScroll: true }), 350);
   }
-  $('#manualForm').addEventListener('submit', e => {
-    e.preventDefault(); const f = e.target;
-    if (!f.time.value || f.name.value.trim().length < 2) return $('#manualErr').textContent = 'Preencha horário e nome.';
-    const s = U.svc(f.service.value);
-    const row = { date: agDate, time: f.time.value, service: s.id, price: s.price, name: f.name.value.trim(),
-                  phone: f.phone.value.replace(/\D/g, ''), manual: true };
-    $('#manualErr').textContent = '';
-    act(async () => { await DB.addBooking(row); f.reset(); });
+  function fillReg(pick) {
+    const iso = regDate(), h = dayHours(iso), busy = busyRanges(iso);
+    const set = new Set(); for (let m = U.toMin(h[0]); m < U.toMin(h[1]); m += CONFIG.slotMinutes) set.add(U.toTime(m));
+    if (pick) set.add(pick);
+    const cur = pick || rf.time.value;
+    rf.time.innerHTML = [...set].sort().map(t => {
+      const m = U.toMin(t), taken = busy.some(([s, e]) => m >= s && m < e);
+      return `<option value="${t}">${t}${taken ? ' · ocupado' : ''}</option>`;
+    }).join('');
+    if (cur) rf.time.value = cur;
+    else { const free = [...rf.time.options].find(o => !o.textContent.includes('ocupado')); if (free) rf.time.value = free.value; }
+    const svc = rf.service.value;
+    rf.service.innerHTML = CONFIG.services.map(s => `<option value="${U.esc(s.id)}">${U.esc(s.name)} — ${U.money(s.price)}</option>`).join('');
+    if (svc) rf.service.value = svc;
+    updateReg();
+  }
+  function regCharge() {
+    const s = U.svc(rf.service.value), p = reg.plan;
+    const inc = p && (p.includes || []).includes(s.id) && ['em_dia', 'tolerancia', 'cortesia'].includes(p.situacao);
+    return { s, inc, court: inc && p.situacao === 'cortesia', value: inc ? (p.situacao === 'cortesia' ? s.price : 0) : s.price };
+  }
+  function updateReg() {
+    if (rf.hidden) return;
+    const iso = regDate(), c = regCharge(), start = U.toMin(rf.time.value || '00:00'), end = start + c.s.minutes;
+    // conflitos
+    const clash = DB.bookings().filter(b => b.date === iso && b.status !== 'cancelado' && start < U.toMin(b.time) + (U.svc(b.service)?.minutes || 30) && end > U.toMin(b.time));
+    const blocked = DB.blocks().some(k => k.date === iso && U.toMin(k.time) < end && U.toMin(k.time) + CONFIG.slotMinutes > start);
+    const close = U.toMin(dayHours(iso)[1]);
+    const warns = clash.map(b => `${U.esc(b.name)} está marcado às ${b.time} (${U.esc(U.svc(b.service)?.name || '')}).`);
+    if (blocked) warns.push('Este horário está bloqueado na agenda.');
+    if (end > close) warns.push(`O atendimento termina às ${U.toTime(end)}, depois do fechamento (${U.toTime(close)}).`);
+    $('#regWarn').innerHTML = warns.length ? `<div class="warn-box"><b>Atenção</b>${warns.map(w => `<span>${w}</span>`).join('')}<small>Você pode registrar assim mesmo.</small></div>` : '';
+    // plano
+    const p = reg.plan;
+    $('#regPlan').innerHTML = !p ? '' : `<div class="plan-chip ${p.situacao}">${p.situacao === 'cortesia' ? `<b class="gold-txt">${U.esc(p.plan_name)}</b>` : `<b>${U.esc(p.plan_name)}</b>`}
+      <span>${{ em_dia: 'Mensalista em dia', tolerancia: 'Mensalidade vencida (tolerância)', vencido: 'Plano vencido: cobra valor avulso', pendente: 'Aguardando 1º pagamento: cobra valor avulso', cortesia: 'Cortesia' }[p.situacao] || ''}${p.situacao !== 'vencido' && p.situacao !== 'pendente' && !c.inc ? ' · serviço fora do plano' : ''}</span></div>`;
+    // total + pagamento
+    $('#regTotal').innerHTML = c.court ? `<span>Valor</span><b class="gold-txt">Cortesia · ${U.money(c.value)} vai como custo</b>`
+      : c.inc ? '<span>Valor</span><b class="ok-t">Incluso no plano</b>' : `<span>Valor</span><b>${U.money(c.value)}</b>`;
+    $('#regPay').hidden = !rf.done.checked || c.inc;
+    rf.querySelector('.reg-submit').textContent = rf.done.checked ? 'Registrar atendimento' : 'Encaixar na agenda';
+  }
+  async function regLookup() {
+    const d = rf.phone.value.replace(/\D/g, ''), seq = ++reg.seq;
+    if (d.length < 10) { reg.plan = null; return updateReg(); }
+    if (!rf.name.value.trim()) {
+      const known = DB.subs().find(x => x.phone === d) || DB.bookings().filter(b => b.phone === d).sort((a, b) => b.date.localeCompare(a.date))[0];
+      if (known) rf.name.value = known.name;
+    }
+    const p = await DB.checkPlan(d).catch(() => null);
+    if (seq === reg.seq) { reg.plan = p; updateReg(); }
+  }
+  $('#btnNow').addEventListener('click', () => openReg('now'));
+  $('#btnFit').addEventListener('click', () => openReg('fit'));
+  $('#regClose').addEventListener('click', () => { rf.hidden = true; });
+  rf.time.addEventListener('change', updateReg);
+  rf.service.addEventListener('change', updateReg);
+  rf.done.addEventListener('change', updateReg);
+  let regT;
+  rf.phone.addEventListener('input', () => {
+    const v = rf.phone.value.replace(/\D/g, '').slice(0, 11);
+    rf.phone.value = v.length > 6 ? `(${v.slice(0,2)}) ${v.slice(2, v.length - 4)}-${v.slice(-4)}` : v.length > 2 ? `(${v.slice(0,2)}) ${v.slice(2)}` : v;
+    clearTimeout(regT); regT = setTimeout(regLookup, 300);
+  });
+  $('#regPay').addEventListener('click', e => {
+    const b = e.target.closest('[data-pm]'); if (!b) return;
+    reg.method = b.dataset.pm; $('#regPay').querySelectorAll('[data-pm]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+  rf.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = rf.name.value.trim(), phone = rf.phone.value.replace(/\D/g, '');
+    if (name.length < 2) return $('#regErr').textContent = 'Informe o nome do cliente.';
+    if (phone && phone.length < 10) return $('#regErr').textContent = 'WhatsApp incompleto (ou deixe em branco).';
+    $('#regErr').textContent = '';
+    const o = { date: regDate(), time: rf.time.value, service: rf.service.value, name, phone,
+                origin: reg.mode === 'now' ? 'balcao' : 'manual', done: rf.done.checked, method: reg.method };
+    const btn = rf.querySelector('.reg-submit'); btn.disabled = true;
+    act(async () => {
+      await DB.adminBooking(o);
+      rf.hidden = true; agDate = o.date;
+      toast(o.done ? `Atendimento de ${name} registrado.` : `${name} encaixado às ${o.time}.`);
+    }).finally(() => { btn.disabled = false; });
   });
 
   /* =================== FINANCEIRO =================== */
@@ -223,6 +305,18 @@
     $('#fIn').textContent = U.money(gIn); $('#fOut').textContent = U.money(gOut);
     $('#fNet').textContent = U.money(gIn - gOut); $('#fQty').textContent = services.length;
     $('#fBar').style.width = (gIn + gOut ? (gIn / (gIn + gOut)) * 100 : 0) + '%';
+
+    /* Origem dos atendimentos */
+    let ob = $('#origemBox');
+    if (!ob) { ob = document.createElement('div'); ob.id = 'origemBox'; ob.className = 'origem'; $('.net').after(ob); }
+    const ORIG = [['online', 'Agendados online'], ['balcao', 'Atendidos na hora'], ['manual', 'Encaixes']];
+    const tot = services.length || 1;
+    ob.innerHTML = `<h2 class="sub">De onde vieram os atendimentos</h2>` + ORIG.map(([k, t]) => {
+      const l = services.filter(x => (x.origin || (x.manual ? 'manual' : 'online')) === k);
+      const v = l.reduce((a, x) => a + x.price, 0), pct = Math.round(l.length / tot * 100);
+      return `<div class="or-row"><div class="or-top"><span>${t}</span><b>${l.length} · ${U.money(v)}</b></div>
+        <div class="or-bar"><i class="or-${k}" style="width:${services.length ? pct : 0}%"></i></div></div>`;
+    }).join('') + (services.length ? '' : '<p class="muted" style="font-size:13px">Sem atendimentos concluídos no período.</p>');
 
     /* Gráfico de ganhos por dia (semana/mês) */
     if (period === 'day') $('#chart').innerHTML = '';

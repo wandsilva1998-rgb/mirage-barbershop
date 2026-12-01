@@ -213,3 +213,40 @@ body.admin select{max-width:100%;text-overflow:ellipsis}
 .sub-card.cortesia{border-left-color:#C9A14F;background:linear-gradient(160deg,#fff 70%,#FBF3E1)}
 .appt .p small.cort{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px}
 .appt .p .tag.gold{margin-left:0}
+/* ===== Atender agora / Encaixe ===== */
+.quick{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-bottom:14px}
+.quick .btn,.quick .btn-ghost{min-height:50px;gap:8px;font-weight:600}
+.quick svg{width:18px;height:18px}
+.reg{background:#fff;border:1px solid rgba(33,30,25,.1);border-radius:20px;padding:16px;margin-bottom:16px;box-shadow:0 12px 30px -18px rgba(33,30,25,.45);display:grid;gap:10px;animation:pop2 .25s ease both}
+.reg-head{display:flex;justify-content:space-between;align-items:center}
+.reg-head b{font:700 18px var(--head,var(--sans));letter-spacing:-.01em}
+.reg .field{margin-bottom:6px}
+.opt{font-weight:400;color:var(--muted);font-size:11.5px}
+.check-row{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;min-height:44px;cursor:pointer}
+.check-row input{width:20px;height:20px;accent-color:var(--wood)}
+#regPay .lbl{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+#regPay .seg{margin:0}
+.reg-total{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;background:var(--ivory);font-size:14px}
+.reg-total b{font-size:16px;font-weight:700}
+.ok-t{color:var(--ok)}
+.warn-box{display:grid;gap:3px;padding:12px 14px;border-radius:14px;background:#FBF1DC;border:1px solid #E7C98B;font-size:13px;color:#6B4E13}
+.warn-box b{font-size:13.5px}.warn-box small{color:#8A6A2A}
+.plan-chip{display:grid;gap:2px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);font-size:13px;background:var(--ivory)}
+.plan-chip.em_dia,.plan-chip.tolerancia{border-color:#B9D3AF;background:#EEF5EA}
+.plan-chip.vencido,.plan-chip.pendente{border-color:#E6C2B8;background:#FBEEEA}
+.plan-chip.cortesia{border-color:#C9A14F;background:linear-gradient(160deg,#fff,#FBF3E1)}
+.plan-chip span{color:var(--muted)}
+.reg-submit{width:100%}
+.tag.orig{background:#E8E3DA;color:#5C554B}
+/* Origem no Financeiro */
+.origem{margin-top:6px}
+.or-row{background:#fff;border:1px solid rgba(33,30,25,.07);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.or-top{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:8px}
+.or-top b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.or-bar{height:6px;border-radius:6px;background:var(--ivory);overflow:hidden}
+.or-bar i{display:block;height:100%;border-radius:6px;transition:width .4s}
+.or-online{background:var(--wood)}.or-balcao{background:var(--bronze)}.or-manual{background:#B7AE9F}
+.reg{scroll-margin-top:140px}
+.tag,.badge{white-space:nowrap}
+.appt .who b{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.appt .who b .tag{margin-left:0}

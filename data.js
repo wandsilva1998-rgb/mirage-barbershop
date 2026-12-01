@@ -127,6 +127,12 @@ const DB = {
     ok(await sb.rpc('register_payment', { p_sub: id, p_method: method, p_amount: amount, p_date: date }));
     await this.loadAdmin();
   },
+  async adminBooking(o) {
+    need();
+    ok(await sb.rpc('admin_booking', { p_date: o.date, p_time: o.time, p_service: o.service, p_name: o.name,
+      p_phone: o.phone || '', p_origin: o.origin, p_done: !!o.done, p_method: o.method || '' }));
+    await this.loadAdmin();
+  },
   async removeWait(id) {
     need(); ok(await sb.from('waitlist').update({ status: 'removido' }).eq('id', id));
     cache.waitlist = cache.waitlist.filter(x => x.id !== id);
