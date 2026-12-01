@@ -1,32 +1,27 @@
 (() => {
   const $ = s => document.querySelector(s);
-  const state = { date: null, time: null, service: null };
-  let ready = false;
+  const state = { date: null, time: null, service: null, wait: false, waiting: 0 };
+  const MAX_FILA = 5;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- Conteúdo fixo ---------- */
   function renderServices() {
     $('#serviceList').innerHTML = CONFIG.services.map(s => `
-      <li class="svc"><div><b>${U.esc(s.name)}</b><span>${U.esc(s.desc)} · ${s.minutes} min</span></div><i aria-hidden="true"></i><strong>${U.money(s.price)}</strong></li>`).join('');
+      <li class="svc"><div><b>${U.esc(s.name)}</b><span>${U.esc(s.desc)} · ${s.minutes} min</span></div><strong>${U.money(s.price)}</strong></li>`).join('');
   }
-  const order = [1,2,3,4,5,6,0];
-  $('#hoursList').innerHTML = order.map(d => { const h = CONFIG.hours[d];
-    return `<li${h ? '' : ' class="off"'}><span>${U.wdLong[d]}</span><b>${h ? h[0] + ' – ' + h[1] : 'Fechado'}</b></li>`; }).join('');
+  const today = new Date().getDay();
+  $('#hoursList').innerHTML = [1,2,3,4,5,6,0].map(d => { const h = CONFIG.hours[d];
+    const cls = [h ? '' : 'off', d === today ? 'today' : ''].join(' ').trim();
+    return `<li${cls ? ` class="${cls}"` : ''}><span>${U.wdLong[d]}${d === today ? ' · hoje' : ''}</span><b>${h ? h[0] + ' – ' + h[1] : 'Fechado'}</b></li>`; }).join('');
   $('#yr').textContent = new Date().getFullYear();
-
-  /* Menu mobile */
-  const burger = $('#burger'), nav = $('#nav');
-  const setMenu = o => { document.body.classList.toggle('menu-open', o); burger.setAttribute('aria-expanded', o); burger.setAttribute('aria-label', o ? 'Fechar menu' : 'Abrir menu'); };
-  burger.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
-  nav.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
-  addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 
   /* ---------- Passos ---------- */
   let cur = 1;
   function go(n) {
-    const back = n < cur; cur = n;
-    document.querySelectorAll('.step').forEach(el => { el.hidden = +el.dataset.step !== n; el.classList.toggle('back-anim', back); });
+    cur = n;
+    document.querySelectorAll('.step').forEach(el => { el.hidden = +el.dataset.step !== n; });
     document.querySelectorAll('.steps li').forEach((li, i) => li.classList.toggle('on', i < n));
-    $('#agendar').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    $('#agendar').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   }
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => go(+b.dataset.back)));
 
@@ -37,51 +32,59 @@
     return [U.iso(t), U.iso(e)];
   }
   async function refresh() {
-    try { await DB.loadPublic(...rangeDates()); ready = true; renderDays(); }
-    catch (e) {
-      ready = false;
-      $('#days').innerHTML = '';
-      $('#times').innerHTML = `<p class="muted">${errMsg(e)}</p>`;
-    }
+    try { await DB.loadPublic(...rangeDates()); renderDays(); }
+    catch (e) { $('#days').innerHTML = ''; $('#times').innerHTML = `<p class="muted">${errMsg(e)}</p>`; }
   }
 
-  /* ---------- Dias ---------- */
-  function renderDays() {
-    const today = new Date(); today.setHours(0,0,0,0);
-    let html = '', firstOpen = null;
-    for (let i = 0; i < CONFIG.daysAhead; i++) {
-      const d = new Date(today); d.setDate(today.getDate() + i);
-      const iso = U.iso(d), closed = !CONFIG.hours[d.getDay()];
-      const free = closed ? 0 : slotsFor(iso).filter(s => s.free).length;
-      if (!firstOpen && free) firstOpen = iso;
-      html += `<button class="day" style="--i:${i}" role="option" data-date="${iso}" ${closed || !free ? 'disabled' : ''}>
-        <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${closed ? 'fechado' : free ? free + ' livres' : 'lotado'}</i></button>`;
-    }
-    $('#days').innerHTML = html;
-    if (!state.date || !document.querySelector(`.day[data-date="${state.date}"]:not([disabled])`)) state.date = firstOpen;
-    selectDay(state.date);
-  }
-
+  /* ---------- Horários: livre, fila ou indisponível ---------- */
   function slotsFor(iso) {
     const h = CONFIG.hours[U.parse(iso).getDay()];
     if (!h) return [];
     const busy = busyRanges(iso), now = new Date();
     const isToday = iso === U.iso(now), nowMin = now.getHours()*60 + now.getMinutes();
+    const starts = DB.bookings().filter(b => b.date === iso && b.status !== 'cancelado');
     const out = [];
     for (let m = U.toMin(h[0]); m < U.toMin(h[1]); m += CONFIG.slotMinutes) {
+      const time = U.toTime(m), past = isToday && m <= nowMin + 15;
       const taken = busy.some(([s,e]) => m >= s && m < e);
-      out.push({ time: U.toTime(m), free: !taken && !(isToday && m <= nowMin + 15) });
+      const bk = starts.find(b => b.time === time);
+      let st = 'free';
+      if (past) st = 'off';
+      else if (taken) st = bk && (bk.waiting || 0) < MAX_FILA ? 'wait' : 'off';
+      out.push({ time, st, waiting: bk?.waiting || 0 });
     }
     return out;
   }
 
+  function renderDays() {
+    const t = new Date(); t.setHours(0,0,0,0);
+    let html = '', first = null;
+    for (let i = 0; i < CONFIG.daysAhead; i++) {
+      const d = new Date(t); d.setDate(t.getDate() + i);
+      const iso = U.iso(d), closed = !CONFIG.hours[d.getDay()];
+      const sl = closed ? [] : slotsFor(iso);
+      const free = sl.filter(s => s.st === 'free').length, wait = sl.filter(s => s.st === 'wait').length;
+      if (!first && free) first = iso;
+      const info = closed ? 'fechado' : free ? `${free} livres` : wait ? 'só fila' : 'lotado';
+      html += `<button class="day" style="--i:${i}" role="option" data-date="${iso}" ${closed || (!free && !wait) ? 'disabled' : ''}>
+        <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${info}</i></button>`;
+    }
+    $('#days').innerHTML = html;
+    if (!state.date || !document.querySelector(`.day[data-date="${state.date}"]:not([disabled])`)) state.date = first;
+    selectDay(state.date);
+  }
+
   function selectDay(iso) {
     document.querySelectorAll('.day').forEach(b => b.setAttribute('aria-selected', b.dataset.date === iso));
-    if (!iso) { $('#times').innerHTML = '<p class="muted">Sem horários livres nos próximos dias.</p>'; return; }
+    if (!iso) { $('#times').innerHTML = '<p class="muted">Sem horários nos próximos dias.</p>'; return; }
     const d = U.parse(iso);
     $('#monthLabel').textContent = `${U.months[d.getMonth()]} ${d.getFullYear()}`;
-    $('#times').innerHTML = slotsFor(iso).map((s, i) =>
-      `<button class="time" style="--i:${i}" role="option" data-time="${s.time}" ${s.free ? '' : 'disabled aria-label="' + s.time + ' ocupado"'}>${s.time}</button>`).join('');
+    $('#times').innerHTML = slotsFor(iso).map((s, i) => {
+      if (s.st === 'free') return `<button class="time" style="--i:${i}" role="option" data-time="${s.time}">${s.time}</button>`;
+      if (s.st === 'wait') return `<button class="time wait" style="--i:${i}" role="option" data-time="${s.time}" data-wait="${s.waiting}"
+        aria-label="${s.time} ocupado. Entrar na lista de espera">${s.time}<small>lista de espera</small></button>`;
+      return `<button class="time" style="--i:${i}" disabled aria-label="${s.time} indisponível">${s.time}</button>`;
+    }).join('');
   }
 
   $('#days').addEventListener('click', e => {
@@ -90,21 +93,41 @@
   });
   $('#times').addEventListener('click', e => {
     const b = e.target.closest('.time:not([disabled])'); if (!b) return;
-    state.time = b.dataset.time; b.classList.add('pick');
-    setTimeout(() => { renderServicePick(); go(2); }, 220);
+    state.time = b.dataset.time;
+    state.wait = b.classList.contains('wait');
+    state.waiting = +(b.dataset.wait || 0);
+    b.classList.add('pick');
+    setTimeout(() => { renderServicePick(); go(2); }, 160);
   });
+
+  /* ---------- Aviso da lista de espera ---------- */
+  function waitAlert(pos, done) {
+    return `<div class="wl-alert" role="note">
+      <span class="tag"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>Lista de espera</span>
+      <strong>${done ? 'Você está na fila deste horário.' : 'Este horário já está reservado.'}<br><em>Se o cliente desmarcar, a vez é sua.</em></strong>
+      <p>Se o horário for liberado, ele passa automaticamente para o 1º da fila, e a barbearia confirma com você pelo WhatsApp.</p>
+      <div class="pos">${done ? 'Sua posição na fila:' : 'Você será o'} <b>${pos}º</b>${done ? '' : ' da fila'}</div>
+    </div>`;
+  }
 
   /* ---------- Serviço ---------- */
   function fits(svc) {
     const start = U.toMin(state.time), end = start + svc.minutes;
     const close = U.toMin(CONFIG.hours[U.parse(state.date).getDay()][1]);
-    return end <= close && !busyRanges(state.date).some(([s,e]) => start < e && end > s);
+    let ranges = busyRanges(state.date);
+    if (state.wait) { // ignora o agendamento que pode ser desmarcado
+      const bk = DB.bookings().find(b => b.date === state.date && b.time === state.time && b.status !== 'cancelado');
+      const s = start, e = s + (bk?.minutes || U.svc(bk?.service)?.minutes || CONFIG.slotMinutes);
+      ranges = ranges.filter(([a, b]) => !(a === s && b === e));
+    }
+    return end <= close && !ranges.some(([s,e]) => start < e && end > s);
   }
   function renderServicePick() {
     $('#pickedWhen').innerHTML = `<span>${U.longDate(state.date)}</span><b>${state.time}</b>`;
+    $('#waitNote2').innerHTML = state.wait ? waitAlert(state.waiting + 1) : '';
     $('#svcPick').innerHTML = CONFIG.services.map((s, i) => {
       const can = fits(s);
-      return `<button class="svc-opt" style="--i:${i * 2}" role="radio" aria-checked="false" data-id="${U.esc(s.id)}" ${can ? '' : 'disabled'}>
+      return `<button class="svc-opt" style="--i:${i}" role="radio" aria-checked="false" data-id="${U.esc(s.id)}" ${can ? '' : 'disabled'}>
         <span><b>${U.esc(s.name)}</b><small>${can ? U.esc(s.desc) + ' · ' + s.minutes + ' min' : 'Não cabe neste horário'}</small></span>
         <strong>${U.money(s.price)}</strong></button>`;
     }).join('');
@@ -112,8 +135,10 @@
   $('#svcPick').addEventListener('click', e => {
     const b = e.target.closest('.svc-opt:not([disabled])'); if (!b) return;
     state.service = b.dataset.id;
-    $('#summary').innerHTML = summaryHTML(); $('#formErr').textContent = ''; go(3);
-    setTimeout(() => $('#form [name=name]').focus({ preventScroll: true }), 350);
+    $('#waitNote3').innerHTML = state.wait ? waitAlert(state.waiting + 1) : '';
+    $('#summary').innerHTML = summaryHTML();
+    $('#submitBtn').textContent = state.wait ? 'Entrar na lista de espera' : 'Confirmar agendamento';
+    $('#formErr').textContent = ''; go(3);
   });
 
   function summaryHTML() {
@@ -131,37 +156,58 @@
                : v.length > 2 ? `(${v.slice(0,2)}) ${v.slice(2)}` : v;
   });
 
-  /* ---------- Confirmar (grava no banco; o servidor checa conflito) ---------- */
+  /* ---------- Confirmar ---------- */
   $('#form').addEventListener('submit', async e => {
     e.preventDefault();
-    const f = e.target, btn = f.querySelector('[type=submit]');
+    const f = e.target, btn = $('#submitBtn'), label = btn.textContent;
     const name = f.name.value.trim(), digits = phone.value.replace(/\D/g, '');
     if (name.length < 2) return $('#formErr').textContent = 'Informe seu nome.';
     if (digits.length < 10) return $('#formErr').textContent = 'Informe um WhatsApp válido com DDD.';
 
-    btn.disabled = true; btn.textContent = 'Confirmando…'; $('#formErr').textContent = '';
+    btn.disabled = true; btn.textContent = 'Enviando…'; $('#formErr').textContent = '';
+    const payload = { date: state.date, time: state.time, service: state.service, name, phone: digits };
     try {
-      await DB.createBooking({ date: state.date, time: state.time, service: state.service, name, phone: digits });
-      $('#doneSummary').innerHTML = `<div><span>Cliente</span><b>${U.esc(name)}</b></div>` + summaryHTML();
+      const who = `<div><span>Cliente</span><b>${U.esc(name)}</b></div>`;
+      if (state.wait) {
+        const pos = await DB.joinWaitlist(payload);
+        $('#doneIcon').className = 'check wait';
+        $('#doneTitle').textContent = 'Você entrou na lista de espera';
+        $('#doneWait').innerHTML = waitAlert(pos, true);
+        $('#doneText').textContent = 'Fique de olho no seu WhatsApp. Se a vaga for sua, a barbearia te avisa.';
+      } else {
+        await DB.createBooking(payload);
+        $('#doneIcon').className = 'check';
+        $('#doneTitle').textContent = 'Horário reservado';
+        $('#doneWait').innerHTML = '';
+        $('#doneText').textContent = 'Chegue com 5 minutos de antecedência. Se precisar desmarcar, avise a barbearia.';
+      }
+      $('#doneSummary').innerHTML = who + summaryHTML();
       f.reset(); go(4); refresh();
     } catch (err) {
       $('#formErr').textContent = errMsg(err);
-      if (String(err?.message).includes('HORARIO_OCUPADO')) refresh();
-    } finally { btn.disabled = false; btn.textContent = 'Confirmar'; }
+      if (/HORARIO_OCUPADO|HORARIO_LIVRE|FILA_CHEIA/.test(String(err?.message))) refresh();
+    } finally { btn.disabled = false; btn.textContent = label; }
   });
 
-  $('#again').addEventListener('click', () => { state.time = state.service = null; go(1); refresh(); });
+  $('#again').addEventListener('click', () => { Object.assign(state, { time: null, service: null, wait: false }); go(1); refresh(); });
 
   /* ---------- Início ---------- */
   renderServices();
   $('#times').innerHTML = '<p class="muted">Carregando horários…</p>';
   DB.loadServices().then(renderServices).finally(refresh);
-  // atualiza a agenda ao voltar para a aba
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cur === 1) refresh(); });
 
-  /* ---------- Efeitos de rolagem ---------- */
-  const top = $('.top');
-  addEventListener('scroll', () => top.classList.toggle('scrolled', scrollY > 10), { passive: true });
-  const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }), { threshold: .12 });
+  /* ---------- Cabeçalho, revelar e CTA fixo ---------- */
+  const top = $('.top'), dock = $('#dock'), hero = $('.hero');
+  const visible = new Set();
+  const dockIo = new IntersectionObserver(es => {
+    es.forEach(en => en.isIntersecting ? visible.add(en.target) : visible.delete(en.target));
+    const on = visible.size === 0;
+    dock.classList.toggle('on', on); dock.setAttribute('aria-hidden', !on);
+    dock.querySelector('a').tabIndex = on ? 0 : -1;
+  }, { threshold: 0 });
+  [$('.hero .cta'), $('#agendar'), $('.final'), $('.foot')].forEach(el => dockIo.observe(el));
+  addEventListener('scroll', () => top.classList.toggle('scrolled', scrollY > 8), { passive: true });
+  const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }), { threshold: .08 });
   document.querySelectorAll('[data-reveal]').forEach(el => io.observe(el));
 })();

@@ -2,171 +2,215 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mirage Barbershop | Barbearia no Capão Raso, Curitiba</title>
-<meta name="description" content="Mirage Barbershop, Capão Raso, Curitiba. Corte, barba e corte + barba com horário marcado. Agende online em menos de um minuto.">
-<meta name="theme-color" content="#211E19">
+<meta name="description" content="Mirage Barbershop, Capão Raso, Curitiba. Corte, barba e corte + barba com horário marcado. Agende online e entre na lista de espera se o horário estiver ocupado.">
+<meta name="theme-color" content="#080808">
 <meta property="og:title" content="Mirage Barbershop — Mais que um corte. Uma experiência.">
 <meta property="og:description" content="Barbearia no Capão Raso, Curitiba. Agende seu horário online.">
 <meta property="og:image" content="og.jpg">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="logo-hero.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BarberShop","name":"Mirage Barbershop","address":{"@type":"PostalAddress","streetAddress":"Rua José Alcides de Lima, 3336","addressLocality":"Curitiba","addressRegion":"PR","postalCode":"81150-060","addressCountry":"BR"},"sameAs":["https://www.instagram.com/mirage_barbearia"]}
 </script>
 </head>
 <body>
+<a class="skip" href="#agendar">Pular para o agendamento</a>
+
 <header class="top" id="top">
   <a href="#inicio" class="brand" aria-label="Mirage Barbershop — início">
-    <img src="mono.webp" alt="" width="34" height="38" class="mono-img">
-    <span class="brand-txt"><b>MIRAGE</b><small>BARBERSHOP</small></span>
+    <img src="mono-light.webp" alt="" width="28" height="31">
+    <span>MIRAGE</span>
   </a>
-  <nav class="nav" id="nav" aria-label="Principal">
-    <a href="#sobre">A Mirage</a>
+  <nav class="nav" aria-label="Principal">
     <a href="#servicos">Serviços</a>
+    <a href="#como">Como funciona</a>
     <a href="#local">Localização</a>
-    <a href="#agendar" class="nav-cta">Agendar</a>
+    <a href="#duvidas">Dúvidas</a>
   </nav>
-  <button class="burger" id="burger" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
+  <a href="#agendar" class="btn btn-sm">Agendar</a>
 </header>
 
 <main>
   <!-- HERO -->
   <section class="hero" id="inicio">
-    <div class="hero-logo">
-      <img src="logo-hero.webp" alt="Mirage Barbershop" width="900" height="441">
-    </div>
-    <div class="hero-body wrap">
-      <span class="rule" aria-hidden="true"></span>
-      <h1>Mais que um corte.<br><em>Uma experiência.</em></h1>
+    <div class="glow" aria-hidden="true"></div>
+    <div class="wrap">
+      <img class="hero-logo" src="logo-light.webp" alt="Mirage Barbershop" width="900" height="330" fetchpriority="high">
+      <p class="pill"><i></i>Capão Raso · Curitiba</p>
+      <h1>Mais que um corte.<br><span>Uma experiência.</span></h1>
       <p class="lead">Estilo, precisão e cuidado em cada atendimento, com horário marcado para você não esperar.</p>
-      <div class="cta-row">
-        <a href="#agendar" class="btn">Agendar meu horário</a>
-        <a href="#servicos" class="btn-line">Conhecer nossos serviços</a>
+      <div class="cta">
+        <a href="#agendar" class="btn btn-lg">Agendar meu horário
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a href="#servicos" class="btn-ghost btn-lg">Conhecer nossos serviços</a>
       </div>
-    </div>
-  </section>
-
-  <!-- APRESENTAÇÃO -->
-  <section class="about dark" id="sobre" data-reveal>
-    <div class="wrap split">
-      <p class="kicker">A Mirage</p>
-      <div>
-        <h2>Uma barbearia para quem valoriza o próprio tempo.</h2>
-        <p>No Capão Raso, em Curitiba, a Mirage atende com hora marcada. Você escolhe o dia, o horário e o serviço pelo site, e a cadeira está pronta quando você chega.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- SERVIÇOS -->
-  <section class="services" id="servicos" data-reveal>
-    <div class="wrap">
-      <p class="kicker">Serviços</p>
-      <h2>O essencial, feito com precisão.</h2>
-      <ol class="menu" id="serviceList"></ol>
-      <p class="note">Valores de referência, sujeitos a alteração.</p>
-    </div>
-  </section>
-
-  <!-- DIFERENCIAIS -->
-  <section class="diff dark" data-reveal>
-    <div class="wrap">
-      <ul class="pillars">
-        <li><span>I</span><h3>Hora marcada</h3><p>Agenda online com os horários realmente livres. Sem fila na porta.</p></li>
-        <li><span>II</span><h3>Escolha em segundos</h3><p>Dia, horário e serviço em três toques, direto do celular.</p></li>
-        <li><span>III</span><h3>Fácil de chegar</h3><p>Rua José Alcides de Lima, no Capão Raso, com acesso pelo Google Maps.</p></li>
+      <ul class="trust">
+        <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Agenda online</li>
+        <li><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>Lista de espera</li>
+        <li><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Capão Raso</li>
       </ul>
     </div>
   </section>
 
+  <!-- SERVIÇOS -->
+  <section class="sec" id="servicos" data-reveal>
+    <div class="wrap">
+      <p class="eyebrow">Serviços</p>
+      <h2>O essencial, feito com precisão.</h2>
+      <ul class="services" id="serviceList"></ul>
+      <p class="note">Valores de referência, sujeitos a alteração.</p>
+    </div>
+  </section>
+
+  <!-- COMO FUNCIONA -->
+  <section class="sec alt" id="como" data-reveal>
+    <div class="wrap">
+      <p class="eyebrow">Como funciona</p>
+      <h2>Três toques e sua cadeira está reservada.</h2>
+      <ol class="how">
+        <li><span>1</span><div><h3>Escolha dia e horário</h3><p>Você vê na hora só os horários que estão realmente livres.</p></div></li>
+        <li><span>2</span><div><h3>Selecione o serviço</h3><p>Corte, barba ou o combo, com o valor e a duração à vista.</p></div></li>
+        <li><span>3</span><div><h3>Confirme com nome e WhatsApp</h3><p>Sem cadastro e sem senha. Pronto, horário garantido.</p></div></li>
+      </ol>
+      <div class="wl-card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/><path d="M17 15l2 2 3-3"/></svg>
+        <div><h3>Horário ocupado? Entre na lista de espera.</h3>
+          <p>Se o cliente daquele horário desmarcar, a vaga passa automaticamente para o 1º da fila.</p></div>
+      </div>
+    </div>
+  </section>
+
   <!-- AGENDAMENTO -->
-  <section id="agendar" class="booking" data-reveal>
+  <section id="agendar" class="sec book" data-reveal>
     <div class="wrap narrow">
-      <p class="kicker">Agendamento</p>
+      <p class="eyebrow">Agendamento</p>
       <h2>Reserve sua cadeira.</h2>
-      <ol class="steps" aria-hidden="true"><li class="on">Dia e hora</li><li>Serviço</li><li>Seus dados</li></ol>
+      <div class="panel">
+        <ol class="steps" aria-hidden="true"><li class="on">Horário</li><li>Serviço</li><li>Seus dados</li></ol>
 
-      <div class="step" data-step="1">
-        <p class="label" id="monthLabel"></p>
-        <div class="days" id="days" role="listbox" aria-label="Escolha o dia"></div>
-        <p class="label">Horários disponíveis</p>
-        <div class="times" id="times" role="listbox" aria-label="Escolha o horário"></div>
-      </div>
-
-      <div class="step" data-step="2" hidden>
-        <p class="picked" id="pickedWhen"></p>
-        <div class="svc-pick" id="svcPick" role="radiogroup" aria-label="Escolha o serviço"></div>
-        <div class="actions"><button class="btn-line" data-back="1">Voltar</button></div>
-      </div>
-
-      <form class="step" data-step="3" id="form" hidden novalidate>
-        <div class="summary" id="summary"></div>
-        <label class="field">Seu nome
-          <input name="name" autocomplete="name" required minlength="2" placeholder="Como devemos te chamar?">
-        </label>
-        <label class="field">WhatsApp
-          <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="(41) 99999-9999">
-        </label>
-        <p class="err" id="formErr" role="alert"></p>
-        <div class="actions">
-          <button type="button" class="btn-line" data-back="2">Voltar</button>
-          <button type="submit" class="btn">Confirmar</button>
+        <div class="step" data-step="1">
+          <p class="label" id="monthLabel"></p>
+          <div class="days" id="days" role="listbox" aria-label="Escolha o dia"></div>
+          <div class="legend" aria-hidden="true"><span><i class="lg-free"></i>Livre</span><span><i class="lg-wait"></i>Ocupado · lista de espera</span></div>
+          <div class="times" id="times" role="listbox" aria-label="Escolha o horário"></div>
         </div>
-      </form>
 
-      <div class="step done" data-step="4" hidden>
-        <div class="check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-        <h3>Horário reservado</h3>
-        <div class="summary" id="doneSummary"></div>
-        <p class="muted">Chegue com 5 minutos de antecedência. Se precisar desmarcar, avise a barbearia.</p>
-        <button class="btn-line" id="again">Fazer outro agendamento</button>
+        <div class="step" data-step="2" hidden>
+          <div class="picked" id="pickedWhen"></div>
+          <div id="waitNote2"></div>
+          <div class="svc-pick" id="svcPick" role="radiogroup" aria-label="Escolha o serviço"></div>
+          <div class="actions"><button class="btn-ghost" data-back="1">Voltar</button></div>
+        </div>
+
+        <form class="step" data-step="3" id="form" hidden novalidate>
+          <div id="waitNote3"></div>
+          <div class="summary" id="summary"></div>
+          <label class="field">Seu nome
+            <input name="name" autocomplete="name" required minlength="2" placeholder="Como devemos te chamar?">
+          </label>
+          <label class="field">WhatsApp
+            <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="(41) 99999-9999">
+          </label>
+          <p class="privacy">Usamos seu nome e WhatsApp só para este agendamento.</p>
+          <p class="err" id="formErr" role="alert"></p>
+          <div class="actions">
+            <button type="button" class="btn-ghost" data-back="2">Voltar</button>
+            <button type="submit" class="btn" id="submitBtn">Confirmar</button>
+          </div>
+        </form>
+
+        <div class="step done" data-step="4" hidden>
+          <div class="check" id="doneIcon"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+          <h3 id="doneTitle">Horário reservado</h3>
+          <div id="doneWait"></div>
+          <div class="summary" id="doneSummary"></div>
+          <p class="muted" id="doneText">Chegue com 5 minutos de antecedência. Se precisar desmarcar, avise a barbearia.</p>
+          <button class="btn-ghost" id="again">Fazer outro agendamento</button>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- LOCAL -->
-  <section class="place dark" id="local" data-reveal>
-    <div class="wrap split">
+  <section class="sec alt" id="local" data-reveal>
+    <div class="wrap grid2">
       <div>
-        <p class="kicker">Onde estamos</p>
+        <p class="eyebrow">Onde estamos</p>
         <h2>Capão Raso, Curitiba.</h2>
-        <address>Rua José Alcides de Lima, 3336<br>Capão Raso · Curitiba/PR<br>CEP 81150-060</address>
-        <div class="cta-row">
-          <a class="btn-line light" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Rua+Jos%C3%A9+Alcides+de+Lima+3336+Curitiba+PR">Abrir no Google Maps</a>
-          <a class="btn-line light" target="_blank" rel="noopener" href="https://www.instagram.com/mirage_barbearia">@mirage_barbearia</a>
+        <address>Rua José Alcides de Lima, 3336<br>Capão Raso · Curitiba/PR · CEP 81150-060</address>
+        <div class="cta">
+          <a class="btn-ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Rua+Jos%C3%A9+Alcides+de+Lima+3336+Curitiba+PR">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Abrir no Maps</a>
+          <a class="btn-ghost" target="_blank" rel="noopener" href="https://www.instagram.com/mirage_barbearia">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>@mirage_barbearia</a>
         </div>
+        <a class="gcard" href="https://www.google.com/maps/search/?api=1&query=Mirage+Barber+Shop+Rua+Jos%C3%A9+Alcides+de+Lima+3336+Curitiba" target="_blank" rel="noopener">
+          <img src="fachada.webp" alt="Fachada da Mirage Barbershop na Rua José Alcides de Lima, 3336" width="402" height="182" loading="lazy">
+          <div class="gbody">
+            <b>Mirage Barber Shop</b>
+            <span class="rating"><strong>5,0</strong><span class="stars" aria-label="5 de 5 estrelas"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></span><em>153 avaliações no Google</em></span>
+            <span class="gfoot">Barbearia · Capão Raso <span class="go">Ver no Google Maps<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></span></span>
+          </div>
+        </a>
       </div>
       <div>
-        <p class="kicker">Horários</p>
+        <p class="eyebrow">Horários</p>
         <ul class="hours" id="hoursList"></ul>
       </div>
     </div>
   </section>
 
+  <!-- DÚVIDAS -->
+  <section class="sec" id="duvidas" data-reveal>
+    <div class="wrap narrow">
+      <p class="eyebrow">Dúvidas</p>
+      <h2>Perguntas frequentes</h2>
+      <div class="faq">
+        <details><summary>Preciso criar conta para agendar?</summary>
+          <p>Não. Basta escolher o horário e informar seu nome e WhatsApp.</p></details>
+        <details><summary>Como funciona a lista de espera?</summary>
+          <p>Quando um horário já está marcado, você pode entrar na fila dele. Se o cliente desmarcar, a vaga passa automaticamente para o 1º da fila e a barbearia confirma com você pelo WhatsApp.</p></details>
+        <details><summary>E se eu precisar desmarcar?</summary>
+          <p>Avise a barbearia pelo Instagram <a href="https://www.instagram.com/mirage_barbearia" target="_blank" rel="noopener">@mirage_barbearia</a>. Assim a vaga vai para quem está na lista de espera.</p></details>
+        <details><summary>Onde fica a barbearia?</summary>
+          <p>Rua José Alcides de Lima, 3336, Capão Raso, Curitiba/PR.</p></details>
+      </div>
+    </div>
+  </section>
+
   <!-- CTA FINAL -->
-  <section class="final" data-reveal>
+  <section class="sec final" data-reveal>
     <div class="wrap">
-      <img src="mono.webp" alt="" width="70" height="77" loading="lazy" class="final-mono">
-      <h2>Seu próximo corte começa aqui.</h2>
-      <a href="#agendar" class="btn">Agendar meu horário</a>
+      <div class="final-card">
+        <div class="glow small" aria-hidden="true"></div>
+        <img src="mono-light.webp" alt="" width="52" height="57" loading="lazy">
+        <h2>Seu próximo corte começa aqui.</h2>
+        <a href="#agendar" class="btn btn-lg">Agendar meu horário</a>
+      </div>
     </div>
   </section>
 </main>
 
 <footer class="foot">
   <div class="wrap">
-    <span class="brand-txt"><b>MIRAGE</b><small>BARBERSHOP</small></span>
+    <div class="brand"><img src="mono-light.webp" alt="" width="24" height="26" loading="lazy"><span>MIRAGE</span></div>
     <nav aria-label="Rodapé">
       <a href="https://www.instagram.com/mirage_barbearia" target="_blank" rel="noopener">Instagram</a>
       <a href="admin.html">Área do barbeiro</a>
     </nav>
-    <small class="copy">© <span id="yr"></span> Mirage Barbershop · Curitiba/PR</small>
+    <small>© <span id="yr"></span> Mirage Barbershop · Curitiba/PR</small>
   </div>
 </footer>
+
+<!-- CTA fixo no celular -->
+<div class="dock" id="dock" aria-hidden="true">
+  <a href="#agendar" class="btn btn-lg" tabindex="-1">Agendar meu horário</a>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script src="data.js"></script>

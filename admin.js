@@ -46,7 +46,28 @@
   let agDate = U.iso(new Date());
   const STATUS = { agendado: 'Agendado', concluido: 'Concluído', faltou: 'Faltou', cancelado: 'Cancelado' };
 
+  /* Faixa com os próximos dias e quantidade de clientes */
+  function renderStrip() {
+    let el = $('#agStrip');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'agStrip'; el.className = 'strip';
+      $('#tab-agenda .kpis').before(el);
+      el.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { agDate = b.dataset.d; renderAgenda(); } });
+    }
+    const t = new Date(); t.setHours(0,0,0,0); let html = '';
+    for (let i = 0; i < 21; i++) {
+      const d = new Date(t); d.setDate(t.getDate() + i); const iso = U.iso(d);
+      const n = DB.bookings().filter(b => b.date === iso && b.status !== 'cancelado').length;
+      const f = DB.waitlist().filter(w => w.date === iso).length;
+      html += `<button data-d="${iso}" class="${iso === agDate ? 'on' : ''} ${n ? 'has' : ''}" aria-label="${U.longDate(iso)}: ${n} agendamento(s)">
+        <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${n ? n + (n > 1 ? ' clientes' : ' cliente') : '—'}</i>${f ? `<em>${f} na fila</em>` : ''}</button>`;
+    }
+    el.innerHTML = html;
+    el.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
   function renderAgenda() {
+    renderStrip();
     $('#agDate').textContent = U.longDate(agDate);
     const list = DB.bookings().filter(b => b.date === agDate).sort((a, b) => a.time.localeCompare(b.time));
     const active = list.filter(b => b.status !== 'cancelado');
@@ -59,8 +80,8 @@
       const s = U.svc(b.service), ph = b.phone || '';
       return `<li class="appt ${b.status}">
         <span class="t">${b.time}</span>
-        <div class="who"><b>${U.esc(b.name)}${b.status !== 'agendado' ? `<span class="tag ${b.status}">${STATUS[b.status]}</span>` : ''}</b>
-          <small>${s ? s.name : b.service}${ph ? ` · <a href="https://wa.me/55${ph}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</small></div>
+        <div class="who"><b>${U.esc(b.name)}${b.status !== 'agendado' ? `<span class="tag ${b.status}">${STATUS[b.status]}</span>` : ''}${b.from_waitlist ? '<span class="tag fila">Veio da fila</span>' : ''}</b>
+          <small>${s ? s.name : b.service}${ph ? ` · <a href="${waLink(b)}" target="_blank" rel="noopener">${b.from_waitlist && b.status === 'agendado' ? 'Avisar que a vaga é dele' : 'WhatsApp'}</a>` : ''}</small></div>
         <span class="p">${U.money(b.price)}</span>
         <div class="ops">${b.status === 'agendado'
           ? `<button class="ok" data-act="concluido" data-id="${b.id}">Concluir</button>
@@ -69,7 +90,38 @@
           : `<button data-act="agendado" data-id="${b.id}">Desfazer</button>`}</div>
       </li>`;
     }).join('') : '<li class="empty">Nenhum agendamento neste dia.</li>';
-    fillManual(); renderBlocks();
+    renderWait(); fillManual(); renderBlocks();
+  }
+
+  function waLink(b) {
+    const msg = b.from_waitlist && b.status === 'agendado'
+      ? `Olá, ${b.name}! Aqui é da Mirage Barbershop. O horário de ${U.longDate(b.date)} às ${b.time} foi liberado e agora é seu. Te esperamos!`
+      : `Olá, ${b.name}! Aqui é da Mirage Barbershop, sobre seu horário de ${U.longDate(b.date)} às ${b.time}.`;
+    return `https://wa.me/55${b.phone}?text=${encodeURIComponent(msg)}`;
+  }
+
+  /* Lista de espera do dia */
+  function renderWait() {
+    let box = $('#waitBox');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'waitBox'; box.className = 'wait-box';
+      $('#agList').after(box);
+      box.addEventListener('click', e => {
+        const b = e.target.closest('[data-rmwait]'); if (!b) return;
+        act(() => DB.removeWait(b.dataset.rmwait));
+      });
+    }
+    const list = DB.waitlist().filter(w => w.date === agDate);
+    if (!list.length) { box.innerHTML = ''; return; }
+    const byTime = {};
+    list.forEach(w => (byTime[w.time] ||= []).push(w));
+    box.innerHTML = `<h2 class="sub">Lista de espera</h2>
+      <p class="muted">Se você cancelar um cliente, o 1º da fila assume o horário automaticamente.</p>` +
+      Object.keys(byTime).sort().map(t => `<div class="wait-group"><span class="wt">${t}</span><ol>` +
+        byTime[t].map((w, i) => `<li><span class="wp">${i + 1}º</span><div><b>${U.esc(w.name)}</b>
+          <small>${U.esc(U.svc(w.service)?.name || w.service)} · <a href="https://wa.me/55${U.esc(w.phone)}" target="_blank" rel="noopener">WhatsApp</a></small></div>
+          <button class="wrm" data-rmwait="${U.esc(w.id)}" aria-label="Remover ${U.esc(w.name)} da fila">Remover</button></li>`).join('') +
+      `</ol></div>`).join('');
   }
 
   /* Bloqueio de horários */
@@ -107,7 +159,9 @@
 
   $('#agList').addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
-    act(() => DB.setStatus(b.dataset.id, b.dataset.act));
+    const fila = b.dataset.act === 'cancelado' && DB.waitlist().some(w => {
+      const it = DB.bookings().find(x => x.id === b.dataset.id); return it && w.date === it.date && w.time === it.time; });
+    act(async () => { await DB.setStatus(b.dataset.id, b.dataset.act); if (fila) toast('Horário cancelado. O 1º da lista de espera assumiu a vaga. Avise-o pelo WhatsApp.'); });
   });
   document.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('click', () => {
     const d = U.parse(agDate); d.setDate(d.getDate() + +b.dataset.shift); agDate = U.iso(d); renderAgenda();
@@ -232,6 +286,12 @@
 
     /* Tempo real: novos agendamentos aparecem sozinhos */
     let t;
+    const reload = () => {
+      clearTimeout(t); t = setTimeout(async () => {
+        try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); } catch {}
+      }, 400);
+    };
+    sb.channel('waitlist').on('postgres_changes', { event: '*', schema: 'public', table: 'waitlist' }, reload).subscribe();
     sb.channel('bookings').on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
       clearTimeout(t); t = setTimeout(async () => {
         try { await DB.loadAdmin(); renderAgenda(); if (!$('#tab-fin').hidden) renderFin(); } catch {}
