@@ -99,7 +99,7 @@ alter table services add column if not exists addon boolean not null default fal
 alter table bookings add column if not exists extras text[] not null default '{}';
 
 update services set minutes = 60 where id = 'corte';
-update services set minutes = 40 where id = 'barba';
+update services set minutes = 60 where id = 'barba';
 update services set minutes = 60 where id = 'corte-barba';
 update services set minutes = 0, addon = true where id in ('pezinho','sobrancelha');
 

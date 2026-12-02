@@ -13,14 +13,14 @@ const SUPABASE_ANON_KEY = 'sb_publishable_fWfEMy4aI1NnV85_fWqQUg_Tal3ZJvS';
 const CONFIG = {
   services: [ // usado só até carregar do banco (valores de 02/12)
     { id: 'corte',       name: 'Cabelo',         desc: 'Máquina e tesoura, acabamento na navalha', price: 40, minutes: 60, uses: { corte: 1 } },
-    { id: 'barba',       name: 'Barba',          desc: 'Toalha quente, navalha e hidratação',      price: 25, minutes: 40, uses: { barba: 1 } },
+    { id: 'barba',       name: 'Barba',          desc: 'Toalha quente, navalha e hidratação',      price: 25, minutes: 60, uses: { barba: 1 } },
     { id: 'corte-barba', name: 'Cabelo e barba', desc: 'O combo completo',                         price: 60, minutes: 60, uses: { corte: 1, barba: 1 } },
     { id: 'pezinho',     name: 'Pezinho',        desc: 'Acabamento do contorno do cabelo',         price: 15, minutes: 0, addon: true, uses: { pezinho: 1 } },
     { id: 'sobrancelha', name: 'Sobrancelha',    desc: 'Limpeza e alinhamento na navalha',         price: 10, minutes: 0, addon: true, uses: { sobrancelha: 1 } }
   ],
   // 0=Dom ... 6=Sáb. null = fechado
   hours: { 0: null, 1: null, 2: ['10:00','19:00'], 3: ['10:00','19:00'], 4: ['10:00','19:00'], 5: ['10:00','19:00'], 6: ['10:00','19:00'] },
-  slotMinutes: 30,
+  slotMinutes: 60,
   daysAhead: 14
 };
 
