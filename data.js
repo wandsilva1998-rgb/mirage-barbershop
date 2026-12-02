@@ -12,11 +12,11 @@ const SUPABASE_ANON_KEY = 'sb_publishable_fWfEMy4aI1NnV85_fWqQUg_Tal3ZJvS';
    ========================================================= */
 const CONFIG = {
   services: [ // usado só até carregar do banco (valores de 02/12)
-    { id: 'corte',       name: 'Cabelo',         desc: 'Máquina e tesoura, acabamento na navalha', price: 40, minutes: 40, uses: { corte: 1 } },
-    { id: 'barba',       name: 'Barba',          desc: 'Toalha quente, navalha e hidratação',      price: 25, minutes: 30, uses: { barba: 1 } },
+    { id: 'corte',       name: 'Cabelo',         desc: 'Máquina e tesoura, acabamento na navalha', price: 40, minutes: 60, uses: { corte: 1 } },
+    { id: 'barba',       name: 'Barba',          desc: 'Toalha quente, navalha e hidratação',      price: 25, minutes: 40, uses: { barba: 1 } },
     { id: 'corte-barba', name: 'Cabelo e barba', desc: 'O combo completo',                         price: 60, minutes: 60, uses: { corte: 1, barba: 1 } },
-    { id: 'pezinho',     name: 'Pezinho',        desc: 'Acabamento do contorno do cabelo',         price: 15, minutes: 15, uses: { pezinho: 1 } },
-    { id: 'sobrancelha', name: 'Sobrancelha',    desc: 'Limpeza e alinhamento na navalha',         price: 10, minutes: 15, uses: { sobrancelha: 1 } }
+    { id: 'pezinho',     name: 'Pezinho',        desc: 'Acabamento do contorno do cabelo',         price: 15, minutes: 0, addon: true, uses: { pezinho: 1 } },
+    { id: 'sobrancelha', name: 'Sobrancelha',    desc: 'Limpeza e alinhamento na navalha',         price: 10, minutes: 0, addon: true, uses: { sobrancelha: 1 } }
   ],
   // 0=Dom ... 6=Sáb. null = fechado
   hours: { 0: null, 1: null, 2: ['09:00','19:00'], 3: ['09:00','19:00'], 4: ['09:00','19:00'], 5: ['09:00','19:00'], 6: ['08:00','17:00'] },
@@ -62,7 +62,7 @@ const DB = {
     if (!sb) return;
     const r = await sb.from('services').select('*').order('sort');
     if (!r.error && r.data?.length)
-      CONFIG.services = r.data.map(s => ({ id: s.id, name: s.name, desc: s.descr || '', price: +s.price, minutes: s.minutes,
+      CONFIG.services = r.data.map(s => ({ id: s.id, name: s.name, desc: s.descr || '', price: +s.price, minutes: s.minutes, addon: !!s.addon,
         uses: s.uses && Object.keys(s.uses).length ? s.uses : { [s.id]: 1 } }));
   },
 
@@ -75,7 +75,7 @@ const DB = {
   },
   async createBooking(b) {
     need();
-    return ok(await sb.rpc('create_booking', { p_date: b.date, p_time: b.time, p_service: b.service, p_name: b.name, p_phone: b.phone }));
+    return ok(await sb.rpc('create_booking', { p_date: b.date, p_time: b.time, p_service: b.service, p_name: b.name, p_phone: b.phone, p_extras: b.extras || [] }));
   },
 
   async checkPlan(phone) {
@@ -138,7 +138,7 @@ const DB = {
   async adminBooking(o) {
     need();
     ok(await sb.rpc('admin_booking', { p_date: o.date, p_time: o.time, p_service: o.service, p_name: o.name,
-      p_phone: o.phone || '', p_origin: o.origin, p_done: !!o.done, p_method: o.method || '' }));
+      p_phone: o.phone || '', p_origin: o.origin, p_done: !!o.done, p_method: o.method || '', p_extras: o.extras || [] }));
     await this.loadAdmin();
   },
   async removeWait(id) {
@@ -165,6 +165,13 @@ const DB = {
     cache.finance = cache.finance.filter(x => x.id !== id);
   }
 };
+
+/* Adicionais (pezinho, sobrancelha): feitos junto com o cabelo */
+const ADDON_HOSTS = ['corte', 'corte-barba'];
+const mainServices = () => CONFIG.services.filter(s => !s.addon);
+const addons = () => CONFIG.services.filter(s => s.addon);
+const extrasSum = ids => (ids || []).reduce((a, id) => a + (U.svc(id)?.price || 0), 0);
+const svcLabel = (id, extras) => [U.svc(id)?.name || id, ...(extras || []).map(e => U.svc(e)?.name || e)].join(' + ');
 
 /* Plano: cobre este serviço? (inclui, situação ok e ainda tem cota) */
 const QUOTA_LABEL = { corte: ['corte', 'cortes'], barba: ['barba', 'barbas'], pezinho: ['pezinho', 'pezinhos'], sobrancelha: ['sobrancelha', 'sobrancelhas'] };
@@ -204,6 +211,7 @@ function errMsg(e) {
   if (m.includes('NAO_CONFIGURADO')) return 'Agenda ainda não conectada ao banco de dados (ver README).';
   if (m.includes('HORARIO_OCUPADO')) return 'Esse horário acabou de ser ocupado. Escolha outro.';
   if (m.includes('DATA_INVALIDA')) return 'Data inválida.';
+  if (m.includes('ADICIONAL_SO_COM_CABELO')) return 'Pezinho e sobrancelha só podem ser adicionados a um serviço de cabelo.';
   if (m.includes('SO_AGENDADOS')) return 'Só é possível mudar horários de agendamentos ainda não atendidos.';
   if (m.includes('PLANO_LIMITE')) return 'Mensalistas podem ter 1 horário marcado por vez. Após o atendimento você já pode marcar o próximo.';
   if (/duplicate key.*phone|subscribers_phone_key/.test(m)) return 'Esse WhatsApp já está cadastrado como mensalista.';

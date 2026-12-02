@@ -84,7 +84,7 @@
       return `<li class="appt ${b.status}">
         <span class="t">${b.time}</span>
         <div class="who"><b>${U.esc(b.name)}${b.status !== 'agendado' ? `<span class="tag ${b.status}">${STATUS[b.status]}</span>` : ''}${b.from_waitlist ? '<span class="tag fila">Veio da fila</span>' : ''}${b.origin === 'balcao' ? '<span class="tag orig">Na hora</span>' : b.origin === 'manual' ? '<span class="tag orig">Encaixe</span>' : ''}</b>
-          <small>${s ? s.name : b.service}${b.pay_method ? ' · ' + ({ pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão' }[b.pay_method] || '') : ''}${ph ? ` · <a href="${waLink(b)}" target="_blank" rel="noopener">${b.from_waitlist && b.status === 'agendado' ? 'Avisar que a vaga é dele' : 'WhatsApp'}</a>` : ''}</small></div>
+          <small>${U.esc(svcLabel(b.service, b.extras))}${b.pay_method ? ' · ' + ({ pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão' }[b.pay_method] || '') : ''}${ph ? ` · <a href="${waLink(b)}" target="_blank" rel="noopener">${b.from_waitlist && b.status === 'agendado' ? 'Avisar que a vaga é dele' : 'WhatsApp'}</a>` : ''}</small></div>
         <span class="p">${b.courtesy ? `<span class="tag gold">${U.esc(planOfBooking(b))}</span><small class="cort">${U.money(b.price)} cortesia</small>` : b.plan ? '<span class="tag plano">Plano</span>' : U.money(b.price)}</span>
         <div class="ops">${b.status === 'agendado'
           ? `<button class="ok" data-act="concluido" data-id="${b.id}">Concluir</button>
@@ -277,14 +277,21 @@
     if (cur) rf.time.value = cur;
     else { const free = [...rf.time.options].find(o => !o.textContent.includes('ocupado')); if (free) rf.time.value = free.value; }
     const svc = rf.service.value;
-    rf.service.innerHTML = CONFIG.services.map(s => `<option value="${U.esc(s.id)}">${U.esc(s.name)} — ${U.money(s.price)}</option>`).join('');
+    rf.service.innerHTML = mainServices().map(s => `<option value="${U.esc(s.id)}">${U.esc(s.name)} — ${U.money(s.price)}</option>`).join('');
     if (svc) rf.service.value = svc;
     updateReg();
   }
+  function regExtras() {
+    const host = ADDON_HOSTS.includes(rf.service.value), box = $('#regAddons');
+    box.hidden = !host || !addons().length;
+    if (!box.hidden && !box.childElementCount) box.innerHTML = `<span class="lbl">Adicionais (junto com o cabelo)</span>` + addons().map(a =>
+      `<label class="addon-ck"><input type="checkbox" value="${U.esc(a.id)}"><span>${U.esc(a.name)}</span><b>+ ${U.money(a.price)}</b></label>`).join('');
+    return host ? [...box.querySelectorAll('input:checked')].map(i => i.value) : [];
+  }
   function regCharge() {
-    const s = U.svc(rf.service.value), p = reg.plan, pc = planCheck(p, s.id);
+    const s = U.svc(rf.service.value), p = reg.plan, pc = planCheck(p, s.id), extras = regExtras(), ex = extrasSum(extras);
     const inc = pc.covered;
-    return { s, inc, court: inc && p.situacao === 'cortesia', value: inc ? (p.situacao === 'cortesia' ? s.price : 0) : s.price };
+    return { s, inc, extras, ex, court: inc && p.situacao === 'cortesia', value: (inc ? (p.situacao === 'cortesia' ? s.price : 0) : s.price) + ex };
   }
   function updateReg() {
     if (rf.hidden) return;
@@ -303,8 +310,8 @@
       <span>${pc2(p)}${{ em_dia: 'Mensalista em dia', tolerancia: 'Mensalidade vencida (tolerância)', vencido: 'Plano vencido: cobra valor avulso', pendente: 'Aguardando 1º pagamento: cobra valor avulso', cortesia: 'Cortesia' }[p.situacao] || ''}${p.situacao !== 'vencido' && p.situacao !== 'pendente' && !c.inc ? (planCheck(p, rf.service.value).inc ? ' · cota do mês esgotada (cobra avulso)' : ' · serviço fora do plano') : ''}${quotaText(p) && p.situacao !== 'cortesia' ? `<br>Usado no ciclo: ${quotaText(p)}` : ''}</span></div>`;
     // total + pagamento
     $('#regTotal').innerHTML = c.court ? `<span>Valor</span><b class="gold-txt">Cortesia · ${U.money(c.value)} vai como custo</b>`
-      : c.inc ? '<span>Valor</span><b class="ok-t">Incluso no plano</b>' : `<span>Valor</span><b>${U.money(c.value)}</b>`;
-    $('#regPay').hidden = !rf.done.checked || c.inc;
+      : c.inc ? `<span>Valor</span><b class="ok-t">${c.ex ? 'Plano + ' + U.money(c.ex) + ' adicionais' : 'Incluso no plano'}</b>` : `<span>Valor</span><b>${U.money(c.value)}</b>`;
+    $('#regPay').hidden = !rf.done.checked || c.court || c.value <= 0;
     rf.querySelector('.reg-submit').textContent = rf.done.checked ? 'Registrar atendimento' : 'Encaixar na agenda';
   }
   const pc2 = () => '';
@@ -324,6 +331,7 @@
   rf.time.addEventListener('change', updateReg);
   rf.service.addEventListener('change', updateReg);
   rf.done.addEventListener('change', updateReg);
+  $('#regAddons').addEventListener('change', updateReg);
   let regT;
   rf.phone.addEventListener('input', () => {
     const v = rf.phone.value.replace(/\D/g, '').slice(0, 11);
@@ -341,7 +349,7 @@
     if (phone && phone.length < 10) return $('#regErr').textContent = 'WhatsApp incompleto (ou deixe em branco).';
     $('#regErr').textContent = '';
     const o = { date: regDate(), time: rf.time.value, service: rf.service.value, name, phone,
-                origin: reg.mode === 'now' ? 'balcao' : 'manual', done: rf.done.checked, method: reg.method };
+                origin: reg.mode === 'now' ? 'balcao' : 'manual', done: rf.done.checked, method: reg.method, extras: regExtras() };
     const btn = rf.querySelector('.reg-submit'); btn.disabled = true;
     act(async () => {
       await DB.adminBooking(o);

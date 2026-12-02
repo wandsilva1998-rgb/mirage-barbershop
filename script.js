@@ -7,13 +7,16 @@
   addEventListener('pageshow', e => { if (e.persisted) toTop(); });
 
   const $ = s => document.querySelector(s);
-  const state = { date: null, time: null, service: null, wait: false, waiting: 0, plan: null };
+  const state = { date: null, time: null, service: null, wait: false, waiting: 0, plan: null, extras: [] };
   const MAX_FILA = 5;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- Conteúdo fixo ---------- */
   function renderServices() {
-    $('#serviceList').innerHTML = CONFIG.services.map(s => `
+    const ad = addons();
+    $('#addonList').innerHTML = ad.length ? `<p class="addon-title">Adicionais <span>feitos junto com o cabelo</span></p>
+      <ul class="addon-list">${ad.map(s => `<li><span>${U.esc(s.name)}</span><b>+ ${U.money(s.price)}</b></li>`).join('')}</ul>` : '';
+    $('#serviceList').innerHTML = mainServices().map(s => `
       <li class="svc"><div><b>${U.esc(s.name)}</b><span>${U.esc(s.desc)} · ${s.minutes} min</span></div><strong>${U.money(s.price)}</strong></li>`).join('');
   }
   const today = new Date().getDay();
@@ -132,7 +135,8 @@
   function renderServicePick() {
     $('#pickedWhen').innerHTML = `<span>${U.longDate(state.date)}</span><b>${state.time}</b>`;
     $('#waitNote2').innerHTML = state.wait ? waitAlert(state.waiting + 1) : '';
-    $('#svcPick').innerHTML = CONFIG.services.map((s, i) => {
+    $('#addonBox').hidden = true; state.extras = [];
+    $('#svcPick').innerHTML = mainServices().map((s, i) => {
       const can = fits(s);
       return `<button class="svc-opt" style="--i:${i}" role="radio" aria-checked="false" data-id="${U.esc(s.id)}" ${can ? '' : 'disabled'}>
         <span><b>${U.esc(s.name)}</b><small>${can ? U.esc(s.desc) + ' · ' + s.minutes + ' min' : 'Não cabe neste horário'}</small></span>
@@ -142,21 +146,42 @@
   $('#svcPick').addEventListener('click', e => {
     const b = e.target.closest('.svc-opt:not([disabled])'); if (!b) return;
     state.service = b.dataset.id;
+    if (!state.wait && ADDON_HOSTS.includes(state.service) && addons().length) {
+      document.querySelectorAll('.svc-opt').forEach(x => x.setAttribute('aria-checked', x === b));
+      state.extras = [];
+      $('#addonBox').innerHTML = `<p class="addon-q">Quer adicionar? <span>Feito junto, sem tempo extra</span></p>` +
+        addons().map(a => `<button type="button" class="addon" data-addon="${U.esc(a.id)}" aria-pressed="false">
+          <span class="box" aria-hidden="true"></span><span class="nm">${U.esc(a.name)}</span><b>+ ${U.money(a.price)}</b></button>`).join('') +
+        `<button type="button" class="btn btn-lg" id="addonGo">Continuar</button>`;
+      $('#addonBox').hidden = false;
+      $('#addonBox').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+      return;
+    }
+    toStep3();
+  });
+  $('#addonBox').addEventListener('click', e => {
+    const a = e.target.closest('[data-addon]');
+    if (a) { const on = a.getAttribute('aria-pressed') !== 'true'; a.setAttribute('aria-pressed', on);
+      state.extras = [...document.querySelectorAll('.addon[aria-pressed="true"]')].map(x => x.dataset.addon); return; }
+    if (e.target.closest('#addonGo')) toStep3();
+  });
+  function toStep3() {
     $('#waitNote3').innerHTML = state.wait ? waitAlert(state.waiting + 1) : '';
     state.plan = null; $('#planNote').innerHTML = '';
     $('#summary').innerHTML = summaryHTML(); lookupPlan();
     $('#submitBtn').textContent = state.wait ? 'Entrar na lista de espera' : 'Confirmar agendamento';
     $('#formErr').textContent = ''; go(3);
-  });
+  }
 
   const covered = () => !state.wait && planCheck(state.plan, state.service).covered;
   function summaryHTML() {
     const s = U.svc(state.service);
-    const val = !covered() ? `<b>${U.money(s.price)}</b>`
+    const ex = extrasSum(state.extras);
+    const val = !covered() ? `<b>${U.money(s.price + ex)}</b>`
       : state.plan.situacao === 'cortesia' ? `<b class="incl gold-txt">Cortesia · ${U.esc(state.plan.plan_name)}</b>`
-      : '<b class="incl">Incluso no plano</b>';
+      : ex ? `<b class="incl">Plano + ${U.money(ex)} <small>(adicionais)</small></b>` : '<b class="incl">Incluso no plano</b>';
     return `<div><span>Quando</span><b>${U.longDate(state.date)} · ${state.time}</b></div>
-            <div><span>Serviço</span><b>${U.esc(s.name)}</b></div>
+            <div><span>Serviço</span><b>${U.esc(svcLabel(state.service, state.extras))}</b></div>
             <div><span>Valor</span>${val}</div>`;
   }
 
@@ -207,7 +232,7 @@
     if (digits.length < 10) return $('#formErr').textContent = 'Informe um WhatsApp válido com DDD.';
 
     btn.disabled = true; btn.textContent = 'Enviando…'; $('#formErr').textContent = '';
-    const payload = { date: state.date, time: state.time, service: state.service, name, phone: digits };
+    const payload = { date: state.date, time: state.time, service: state.service, name, phone: digits, extras: state.extras };
     try {
       const who = `<div><span>Cliente</span><b>${U.esc(name)}</b></div>`;
       if (state.wait) {
