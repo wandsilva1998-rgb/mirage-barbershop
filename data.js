@@ -19,7 +19,7 @@ const CONFIG = {
     { id: 'sobrancelha', name: 'Sobrancelha',    desc: 'Limpeza e alinhamento na navalha',         price: 10, minutes: 0, addon: true, uses: { sobrancelha: 1 } }
   ],
   // 0=Dom ... 6=Sáb. null = fechado
-  hours: { 0: null, 1: null, 2: ['09:00','19:00'], 3: ['09:00','19:00'], 4: ['09:00','19:00'], 5: ['09:00','19:00'], 6: ['08:00','17:00'] },
+  hours: { 0: null, 1: null, 2: ['10:00','19:00'], 3: ['10:00','19:00'], 4: ['10:00','19:00'], 5: ['10:00','19:00'], 6: ['10:00','19:00'] },
   slotMinutes: 30,
   daysAhead: 14
 };
