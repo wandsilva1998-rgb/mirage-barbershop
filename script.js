@@ -149,8 +149,7 @@
     $('#formErr').textContent = ''; go(3);
   });
 
-  const covered = () => !state.wait && state.plan && ['em_dia', 'tolerancia', 'cortesia'].includes(state.plan.situacao)
-    && (state.plan.includes || []).includes(state.service);
+  const covered = () => !state.wait && planCheck(state.plan, state.service).covered;
   function summaryHTML() {
     const s = U.svc(state.service);
     const val = !covered() ? `<b>${U.money(s.price)}</b>`
@@ -167,18 +166,20 @@
     const p = state.plan, box = $('#planNote');
     $('#summary').innerHTML = summaryHTML();
     if (!p || state.wait) { box.innerHTML = ''; return; }
-    const name = U.esc(p.plan_name), inc = (p.includes || []).includes(state.service);
+    const name = U.esc(p.plan_name), pc = planCheck(p, state.service), inc = pc.inc, qt = quotaText(p);
     let cls = 'ok', title = `Mensalista · ${name}`, text = 'Este atendimento está incluso no seu plano.';
     if (p.situacao === 'cortesia') {
       if (inc) { cls = 'gold'; title = `<span class="gold-txt">${name}</span>`; text = 'Atendimento por cortesia. Você não paga nada por este horário.'; }
       else { cls = 'info'; title = `<span class="gold-txt">${name}</span>`; text = 'Este serviço não faz parte da sua cortesia e será cobrado no valor avulso.'; }
     }
     else if (!inc) { cls = 'info'; text = 'Este serviço não faz parte do seu plano e será cobrado no valor avulso.'; }
+    else if (inc && pc.ok && !pc.quotaOk) { cls = 'info'; text = `Você já usou a cota do plano neste mês (${qt}). Este será cobrado no valor avulso.`; }
     else if (p.situacao === 'tolerancia') { cls = 'warn'; text = 'Incluso no plano, mas a mensalidade venceu. Regularize na barbearia (Pix, dinheiro ou cartão).'; }
     else if (p.situacao === 'pendente') { cls = 'bad'; title = `Plano ${name} aguardando ativação`; text = 'Seu plano será ativado após o 1º pagamento na barbearia. Por enquanto este horário será cobrado no valor avulso.'; }
     else if (p.situacao === 'vencido') { cls = 'bad'; title = `Plano ${name} vencido`; text = 'Este horário será cobrado no valor avulso. Renove sua mensalidade na barbearia (Pix, dinheiro ou cartão).'; }
     if (inc && covered() && p.abertos >= p.max_open) { cls = 'bad'; text = `Você já tem ${p.abertos} horário marcado pelo plano. Mensalistas podem ter ${p.max_open} por vez.`; }
-    box.innerHTML = `<div class="plan-note ${cls}"><b>${title}</b><span>${text}</span></div>`;
+    const usage = qt && pc.ok && pc.quotaOk && p.situacao !== 'cortesia' ? `<small class="quota">Usado neste ciclo: ${qt}</small>` : '';
+    box.innerHTML = `<div class="plan-note ${cls}"><b>${title}</b><span>${text}</span>${usage}</div>`;
   }
   async function lookupPlan() {
     const d = phone.value.replace(/\D/g, ''), seq = ++planSeq;

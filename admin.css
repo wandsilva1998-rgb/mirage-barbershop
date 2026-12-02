@@ -273,3 +273,5 @@ body.admin select{max-width:100%;text-overflow:ellipsis}
 .mv-actions{display:flex;gap:8px}.mv-actions .btn{flex:1}
 .mv-actions .btn:disabled{opacity:.45}
 .toast a{color:#E4CB9C;text-decoration:underline;margin-left:4px;white-space:nowrap}
+.sc-quota{font-size:13px;color:var(--muted);background:var(--ivory);border-radius:10px;padding:8px 10px}
+.sc-quota b{color:var(--ink)}

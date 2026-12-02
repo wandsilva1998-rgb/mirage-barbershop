@@ -11,10 +11,12 @@ const SUPABASE_ANON_KEY = 'sb_publishable_fWfEMy4aI1NnV85_fWqQUg_Tal3ZJvS';
    Preços e serviços: edite na tabela "services" do Supabase.
    ========================================================= */
 const CONFIG = {
-  services: [ // usado só até carregar do banco
-    { id: 'corte',       name: 'Corte',         desc: 'Máquina e tesoura, acabamento na navalha', price: 45, minutes: 40 },
-    { id: 'barba',       name: 'Barba',         desc: 'Toalha quente, navalha e hidratação',      price: 35, minutes: 30 },
-    { id: 'corte-barba', name: 'Corte + Barba', desc: 'O combo completo',                         price: 70, minutes: 60 }
+  services: [ // usado só até carregar do banco (valores de 02/12)
+    { id: 'corte',       name: 'Cabelo',         desc: 'Máquina e tesoura, acabamento na navalha', price: 40, minutes: 40, uses: { corte: 1 } },
+    { id: 'barba',       name: 'Barba',          desc: 'Toalha quente, navalha e hidratação',      price: 25, minutes: 30, uses: { barba: 1 } },
+    { id: 'corte-barba', name: 'Cabelo e barba', desc: 'O combo completo',                         price: 60, minutes: 60, uses: { corte: 1, barba: 1 } },
+    { id: 'pezinho',     name: 'Pezinho',        desc: 'Acabamento do contorno do cabelo',         price: 15, minutes: 15, uses: { pezinho: 1 } },
+    { id: 'sobrancelha', name: 'Sobrancelha',    desc: 'Limpeza e alinhamento na navalha',         price: 10, minutes: 15, uses: { sobrancelha: 1 } }
   ],
   // 0=Dom ... 6=Sáb. null = fechado
   hours: { 0: null, 1: null, 2: ['09:00','19:00'], 3: ['09:00','19:00'], 4: ['09:00','19:00'], 5: ['09:00','19:00'], 6: ['08:00','17:00'] },
@@ -60,7 +62,8 @@ const DB = {
     if (!sb) return;
     const r = await sb.from('services').select('*').order('sort');
     if (!r.error && r.data?.length)
-      CONFIG.services = r.data.map(s => ({ id: s.id, name: s.name, desc: s.descr || '', price: +s.price, minutes: s.minutes }));
+      CONFIG.services = r.data.map(s => ({ id: s.id, name: s.name, desc: s.descr || '', price: +s.price, minutes: s.minutes,
+        uses: s.uses && Object.keys(s.uses).length ? s.uses : { [s.id]: 1 } }));
   },
 
   /* Público: só horários ocupados, sem dados de clientes */
@@ -162,6 +165,30 @@ const DB = {
     cache.finance = cache.finance.filter(x => x.id !== id);
   }
 };
+
+/* Plano: cobre este serviço? (inclui, situação ok e ainda tem cota) */
+const QUOTA_LABEL = { corte: ['corte', 'cortes'], barba: ['barba', 'barbas'], pezinho: ['pezinho', 'pezinhos'], sobrancelha: ['sobrancelha', 'sobrancelhas'] };
+function planCheck(plan, serviceId) {
+  if (!plan) return { covered: false };
+  const svc = U.svc(serviceId) || { uses: { [serviceId]: 1 } };
+  const inc = (plan.includes || []).includes(serviceId);
+  const ok = ['em_dia', 'tolerancia', 'cortesia'].includes(plan.situacao);
+  let quotaOk = true, over = [];
+  if (inc && ok && plan.quota) {
+    for (const [k, n] of Object.entries(svc.uses || {})) {
+      const max = plan.quota[k], used = (plan.usado || {})[k] || 0;
+      if (max == null || used + n > max) { quotaOk = false; over.push(k); }
+    }
+  }
+  return { inc, ok, quotaOk, over, covered: inc && ok && quotaOk };
+}
+function quotaText(plan) {
+  if (!plan?.quota) return '';
+  return Object.entries(plan.quota).map(([k, max]) => {
+    const used = (plan.usado || {})[k] || 0, l = QUOTA_LABEL[k] || [k, k + 's'];
+    return `${used} de ${max} ${max === 1 ? l[0] : l[1]}`;
+  }).join(' · ');
+}
 
 /* Minutos ocupados num dia (agendamentos + bloqueios) */
 function busyRanges(date) {

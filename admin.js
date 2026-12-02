@@ -282,8 +282,8 @@
     updateReg();
   }
   function regCharge() {
-    const s = U.svc(rf.service.value), p = reg.plan;
-    const inc = p && (p.includes || []).includes(s.id) && ['em_dia', 'tolerancia', 'cortesia'].includes(p.situacao);
+    const s = U.svc(rf.service.value), p = reg.plan, pc = planCheck(p, s.id);
+    const inc = pc.covered;
     return { s, inc, court: inc && p.situacao === 'cortesia', value: inc ? (p.situacao === 'cortesia' ? s.price : 0) : s.price };
   }
   function updateReg() {
@@ -300,13 +300,14 @@
     // plano
     const p = reg.plan;
     $('#regPlan').innerHTML = !p ? '' : `<div class="plan-chip ${p.situacao}">${p.situacao === 'cortesia' ? `<b class="gold-txt">${U.esc(p.plan_name)}</b>` : `<b>${U.esc(p.plan_name)}</b>`}
-      <span>${{ em_dia: 'Mensalista em dia', tolerancia: 'Mensalidade vencida (tolerância)', vencido: 'Plano vencido: cobra valor avulso', pendente: 'Aguardando 1º pagamento: cobra valor avulso', cortesia: 'Cortesia' }[p.situacao] || ''}${p.situacao !== 'vencido' && p.situacao !== 'pendente' && !c.inc ? ' · serviço fora do plano' : ''}</span></div>`;
+      <span>${pc2(p)}${{ em_dia: 'Mensalista em dia', tolerancia: 'Mensalidade vencida (tolerância)', vencido: 'Plano vencido: cobra valor avulso', pendente: 'Aguardando 1º pagamento: cobra valor avulso', cortesia: 'Cortesia' }[p.situacao] || ''}${p.situacao !== 'vencido' && p.situacao !== 'pendente' && !c.inc ? (planCheck(p, rf.service.value).inc ? ' · cota do mês esgotada (cobra avulso)' : ' · serviço fora do plano') : ''}${quotaText(p) && p.situacao !== 'cortesia' ? `<br>Usado no ciclo: ${quotaText(p)}` : ''}</span></div>`;
     // total + pagamento
     $('#regTotal').innerHTML = c.court ? `<span>Valor</span><b class="gold-txt">Cortesia · ${U.money(c.value)} vai como custo</b>`
       : c.inc ? '<span>Valor</span><b class="ok-t">Incluso no plano</b>' : `<span>Valor</span><b>${U.money(c.value)}</b>`;
     $('#regPay').hidden = !rf.done.checked || c.inc;
     rf.querySelector('.reg-submit').textContent = rf.done.checked ? 'Registrar atendimento' : 'Encaixar na agenda';
   }
+  const pc2 = () => '';
   async function regLookup() {
     const d = rf.phone.value.replace(/\D/g, ''), seq = ++reg.seq;
     if (d.length < 10) { reg.plan = null; return updateReg(); }
@@ -578,8 +579,13 @@
     const paid = DB.pays().filter(p => p.subscriber_id === s.id && p.date >= from30).reduce((a, p) => a + p.amount, 0);
     const next = DB.bookings().filter(b => b.subscriber_id === s.id && b.status === 'agendado' && b.date >= today)
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+    const cycleFrom = (() => { const d = U.parse(s.paid_until); d.setMonth(d.getMonth() - 1); return U.iso(d); })();
+    const cycleTo = addDays(s.paid_until, plan.grace_days || 0);
+    const usado = {};
+    DB.bookings().filter(b => b.subscriber_id === s.id && b.plan && ['agendado', 'concluido'].includes(b.status) && b.date >= cycleFrom && b.date <= cycleTo)
+      .forEach(b => Object.entries(U.svc(b.service)?.uses || { [b.service]: 1 }).forEach(([k, n]) => usado[k] = (usado[k] || 0) + n));
     const courtesyVal = DB.bookings().filter(b => b.subscriber_id === s.id && b.status === 'concluido' && b.courtesy && b.date >= from30).reduce((a, b) => a + +b.price, 0);
-    return { plan, st, cuts, paid, next, courtesyVal, days: Math.round((U.parse(s.paid_until) - U.parse(today)) / 864e5) };
+    return { plan, st, cuts, paid, next, courtesyVal, usage: plan.quota && st !== 'pendente' ? quotaText({ quota: plan.quota, usado }) : '', days: Math.round((U.parse(s.paid_until) - U.parse(today)) / 864e5) };
   }
 
   function remindLink(s, i) {
@@ -599,7 +605,8 @@
     const perCut = i.cuts ? U.money(i.paid / i.cuts) + '/corte' : '—';
     return `<li class="sub-card ${i.st}">
       <div class="sc-top"><div><b>${U.esc(s.name)}</b><small>${U.esc(i.plan.name)} · ${when}</small></div><span class="st-pill ${i.st}">${label}</span></div>
-      <div class="sc-stats"><span><b>${i.cuts}</b> cortes em 30 dias</span><span><b>${U.money(i.paid)}</b> pagos</span><span><b>${perCut}</b></span></div>
+      ${i.usage ? `<p class="sc-quota">Cota do ciclo: <b>${i.usage}</b></p>` : ''}
+      <div class="sc-stats"><span><b>${i.cuts}</b> atendimentos em 30 dias</span><span><b>${U.money(i.paid)}</b> pagos</span><span><b>${perCut}</b></span></div>
       ${i.next ? `<p class="sc-next">Próximo horário: ${dm(i.next.date)} às ${i.next.time}</p>` : ''}
       ${openPay === s.id ? `<form class="pay-form" data-pay="${s.id}">
           <div class="seg" role="radiogroup">${Object.entries(METHOD).map(([k, v], n) => `<button type="button" data-m="${k}" aria-pressed="${n === 0}">${v}</button>`).join('')}</div>
@@ -643,7 +650,7 @@
       + (okk.length ? block('Em dia', okk) : '')
       + (court.length ? block('Cortesias', court) : '');
     $('#plaPlans').innerHTML = DB.plans().filter(p => p.active).map(p => `<li class="entry"><div><b class="${p.courtesy ? 'gold-txt' : ''}">${U.esc(p.name)}</b>
-      <small>Inclui: ${(p.includes || []).map(id => U.esc(U.svc(id)?.name || id)).join(', ')} · ${p.max_open} horário por vez · ${p.grace_days} dias de tolerância</small></div>
+      <small>${p.quota ? 'Por mês: ' + Object.entries(p.quota).map(([k, n]) => `${n} ${n === 1 ? (QUOTA_LABEL[k] || [k])[0] : (QUOTA_LABEL[k] || [k, k + 's'])[1]}`).join(' + ') : 'Inclui: ' + (p.includes || []).map(id => U.esc(U.svc(id)?.name || id)).join(', ')} · ${p.max_open} horário por vez${p.courtesy ? '' : ` · ${p.grace_days} dias de tolerância`}</small></div>
       <span class="v">${p.courtesy ? 'Cortesia' : U.money(p.price) + '/mês'}</span></li>`).join('') || '<li class="empty">Nenhum plano. Rode o arquivo mensalistas.sql no Supabase.</li>';
     const f = $('#subForm'), cur = f.plan.value;
     f.plan.innerHTML = DB.plans().filter(p => p.active).map(p => `<option value="${U.esc(p.id)}">${U.esc(p.name)} — ${U.money(p.price)}</option>`).join('');
