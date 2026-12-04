@@ -13,6 +13,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_fWfEMy4aI1NnV85_fWqQUg_Tal3ZJvS';
 const CONFIG = {
   services: [ // usado só até carregar do banco (valores de 02/12)
     { id: 'corte',       name: 'Cabelo',         desc: 'Máquina e tesoura, acabamento na navalha', price: 40, minutes: 60, uses: { corte: 1 } },
+    { id: 'corte-rapido', name: 'Cabelo rápido', desc: 'Pequenos ajustes no cabelo, no degradê ou pequenas correções', price: 30, minutes: 30, uses: { corte: 1 } },
     { id: 'barba',       name: 'Barba',          desc: 'Toalha quente, navalha e hidratação',      price: 25, minutes: 30, uses: { barba: 1 } },
     { id: 'corte-barba', name: 'Cabelo e barba', desc: 'O combo completo',                         price: 60, minutes: 60, uses: { corte: 1, barba: 1 } },
     { id: 'pezinho',     name: 'Pezinho',        desc: 'Acabamento do contorno do cabelo',         price: 15, minutes: 30, addon: true, uses: { pezinho: 1 } },
@@ -172,7 +173,7 @@ const DB = {
 };
 
 /* Adicionais (pezinho, sobrancelha): feitos junto com o cabelo */
-const ADDON_HOSTS = ['corte', 'corte-barba'];
+const ADDON_HOSTS = ['corte', 'corte-rapido', 'corte-barba'];
 const mainServices = () => CONFIG.services; // todos podem ser agendados sozinhos
 const addons = () => CONFIG.services.filter(s => s.addon);
 const extrasSum = ids => (ids || []).reduce((a, id) => a + (U.svc(id)?.price || 0), 0);
