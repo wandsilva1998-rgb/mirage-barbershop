@@ -104,7 +104,11 @@
     if (!iso) { $('#times').innerHTML = '<p class="muted">Sem horários nos próximos dias.</p>'; return; }
     const d = U.parse(iso);
     $('#monthLabel').textContent = `${U.months[d.getMonth()]} ${d.getFullYear()}`;
-    $('#times').innerHTML = slotsFor(iso).map((s, i) => {
+    // só mostra horários livres e os que têm cliente começando (lista de espera);
+    // os que ficam no meio de um atendimento, bloqueados ou já passados não aparecem
+    const shown = slotsFor(iso).filter(s => s.st !== 'off');
+    if (!shown.length) { $('#times').innerHTML = '<p class="muted">Sem horários neste dia. Escolha outro dia.</p>'; return; }
+    $('#times').innerHTML = shown.map((s, i) => {
       if (s.st === 'free') return `<button class="time" style="--i:${i}" role="option" data-time="${s.time}">${s.time}</button>`;
       if (s.st === 'wait') return `<button class="time wait" style="--i:${i}" role="option" data-time="${s.time}" data-wait="${s.waiting}"
         aria-label="${s.time} ocupado. Entrar na lista de espera">${s.time}<small>lista de espera</small></button>`;
