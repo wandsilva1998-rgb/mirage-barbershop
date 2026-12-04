@@ -33,12 +33,11 @@
     document.querySelectorAll('.steps li').forEach((li, i) => li.classList.toggle('on', i < n));
     centerPanel();
   }
-  /* Centraliza o quadro de agendamento na tela (abaixo do cabeçalho fixo) */
+  /* Leva ao agendamento: título "Agendamento / Reserve sua cadeira." logo abaixo do cabeçalho */
   function centerPanel() {
-    const panel = $('#agendar .panel'), r = panel.getBoundingClientRect();
-    const head = ($('.top')?.offsetHeight || 64) + 8, room = innerHeight - head;
-    const offset = r.height < room ? head + (room - r.height) / 2 : head;
-    scrollTo({ top: Math.max(0, scrollY + r.top - offset), behavior: reduce ? 'auto' : 'smooth' });
+    const title = $('#agendar .eyebrow'), head = $('.top')?.offsetHeight || 64;
+    const top = scrollY + title.getBoundingClientRect().top - head - 14;
+    scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
   }
   document.querySelectorAll('a[href="#agendar"]').forEach(a => a.addEventListener('click', e => {
     e.preventDefault();
