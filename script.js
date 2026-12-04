@@ -82,6 +82,8 @@
     $('#days').innerHTML = html;
     if (!state.date || !document.querySelector(`.day[data-date="${state.date}"]:not([disabled])`)) state.date = first;
     selectDay(state.date);
+    const sel = document.querySelector('.day[aria-selected="true"]'), strip = $('#days');
+    if (sel) strip.scrollLeft = sel.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2;
   }
 
   function selectDay(iso) {
@@ -139,7 +141,7 @@
     $('#svcPick').innerHTML = mainServices().map((s, i) => {
       const can = fits(s);
       return `<button class="svc-opt" style="--i:${i}" role="radio" aria-checked="false" data-id="${U.esc(s.id)}" ${can ? '' : 'disabled'}>
-        <span><b>${U.esc(s.name)}</b><small>${can ? U.esc(s.desc) + ' · ' + s.minutes + ' min' : 'Não cabe neste horário'}</small></span>
+        <i class="radio" aria-hidden="true"></i><span><b>${U.esc(s.name)}</b><small>${can ? U.esc(s.desc) + ' · ' + s.minutes + ' min' : 'Não cabe neste horário'}</small></span>
         <strong>${U.money(s.price)}</strong></button>`;
     }).join('');
   }

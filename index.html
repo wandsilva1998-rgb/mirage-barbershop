@@ -95,6 +95,7 @@
         <ol class="steps" aria-hidden="true"><li class="on">Horário</li><li>Serviço</li><li>Seus dados</li></ol>
 
         <div class="step" data-step="1">
+          <div class="step-head"><span>1</span><div><b>Escolha o dia e o horário</b><small>Toque em um dia e depois em um horário livre</small></div></div>
           <p class="label" id="monthLabel"></p>
           <div class="days" id="days" role="listbox" aria-label="Escolha o dia"></div>
           <div class="legend" aria-hidden="true"><span><i class="lg-free"></i>Livre</span><span><i class="lg-wait"></i>Ocupado · lista de espera</span></div>
@@ -102,6 +103,7 @@
         </div>
 
         <div class="step" data-step="2" hidden>
+          <div class="step-head"><span>2</span><div><b>Escolha o serviço</b><small>Toque no serviço que você quer fazer</small></div></div>
           <div class="picked" id="pickedWhen"></div>
           <div id="waitNote2"></div>
           <div class="svc-pick" id="svcPick" role="radiogroup" aria-label="Escolha o serviço"></div>
@@ -110,13 +112,16 @@
         </div>
 
         <form class="step" data-step="3" id="form" hidden novalidate>
+          <div class="step-head"><span>3</span><div><b>Seus dados</b><small>Preencha nome e WhatsApp para confirmar</small></div></div>
           <div id="waitNote3"></div>
           <div class="summary" id="summary"></div>
-          <label class="field">Seu nome
-            <input name="name" autocomplete="name" required minlength="2" placeholder="Como devemos te chamar?">
+          <label class="field"><span class="fl">Seu nome</span>
+            <span class="inp"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+            <input name="name" autocomplete="name" required minlength="2" placeholder="Digite seu nome"></span>
           </label>
-          <label class="field">WhatsApp
-            <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="(41) 99999-9999">
+          <label class="field"><span class="fl">WhatsApp</span>
+            <span class="inp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg>
+            <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="(41) 99999-9999"></span>
           </label>
           <div id="planNote" aria-live="polite"></div>
           <p class="privacy">Usamos seu nome e WhatsApp só para este agendamento.</p>
