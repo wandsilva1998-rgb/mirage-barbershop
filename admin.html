@@ -140,7 +140,7 @@
     </div>
 
     <div class="net">
-      <span>Lucro do período</span>
+      <span>Realizado · já recebido</span>
       <b id="fNet">R$ 0,00</b>
       <div class="bar"><i id="fBar"></i></div>
       <div class="net-row">
@@ -148,6 +148,16 @@
         <div><span>Custos</span><b class="neg" id="fOut">R$ 0,00</b></div>
         <div><span>Atendimentos</span><b id="fQty">0</b></div>
       </div>
+    </div>
+
+    <div class="prev" id="prevBox">
+      <div class="prev-top"><div><span>Previsto · a receber</span><small id="fPrevInfo"></small></div><b id="fPrev">R$ 0,00</b></div>
+      <div class="prev-split">
+        <div><span>Agendamentos</span><b id="fPrevBk">R$ 0,00</b></div>
+        <div><span>Mensalidades a vencer</span><b id="fPrevSub">R$ 0,00</b></div>
+        <div><span>Total esperado</span><b id="fTotal">R$ 0,00</b></div>
+      </div>
+      <p class="prev-warn" id="fPrevWarn" hidden></p>
     </div>
 
     <div class="chart" id="chart" aria-hidden="true"></div>
@@ -168,7 +178,13 @@
       </form>
     </details>
 
-    <h2 class="sub">Lançamentos do período</h2>
+    <div class="list-head">
+      <h2 class="sub">Lançamentos do período</h2>
+      <div class="seg mini" role="group" aria-label="Tipo de lançamento">
+        <button data-flist="real" aria-pressed="true">Realizados</button>
+        <button data-flist="prev" aria-pressed="false">Previstos</button>
+      </div>
+    </div>
     <ul class="list" id="finList"></ul>
   </section>
 

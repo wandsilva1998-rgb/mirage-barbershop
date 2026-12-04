@@ -447,7 +447,7 @@
 
     /* Origem dos atendimentos */
     let ob = $('#origemBox');
-    if (!ob) { ob = document.createElement('div'); ob.id = 'origemBox'; ob.className = 'origem'; $('.net').after(ob); }
+    if (!ob) { ob = document.createElement('div'); ob.id = 'origemBox'; ob.className = 'origem'; $('#prevBox').after(ob); }
     const ORIG = [['online', 'Agendados online'], ['balcao', 'Atendidos na hora'], ['manual', 'Encaixes']];
     const tot = services.length || 1;
     ob.innerHTML = `<h2 class="sub">De onde vieram os atendimentos</h2>` + ORIG.map(([k, t]) => {
@@ -467,7 +467,33 @@
         <small>${period === 'week' ? U.wd[U.parse(d).getDay()] : (i % 5 === 0 ? U.parse(d).getDate() : '')}</small></div>`).join('');
     }
 
-    /* Lista combinada */
+    /* Previsto: agendamentos ainda não atendidos + mensalidades que vencem no período */
+    const today = U.iso(new Date());
+    const pend = DB.bookings().filter(x => x.status === 'agendado' && inR(x.date))
+      .map(x => ({ ...x, recv: x.courtesy ? 0 : +x.price, late: x.date < today }));
+    const subsDue = DB.subs().filter(s => s.status === 'ativo').map(s => ({ s, p: DB.plans().find(p => p.id === s.plan_id) }))
+      .filter(({ s, p }) => p && !p.courtesy && inR(s.paid_until) && DB.pays().some(x => x.subscriber_id === s.id));
+    const prevBk = pend.reduce((a, x) => a + x.recv, 0), prevSub = subsDue.reduce((a, { p }) => a + +p.price, 0);
+    $('#fPrev').textContent = U.money(prevBk + prevSub);
+    $('#fPrevBk').textContent = U.money(prevBk); $('#fPrevSub').textContent = U.money(prevSub);
+    $('#fTotal').textContent = U.money(gIn - gOut + prevBk + prevSub);
+    $('#fPrevInfo').textContent = pend.length ? `${pend.length} ${pend.length === 1 ? 'agendamento' : 'agendamentos'} ainda não ${pend.length === 1 ? 'atendido' : 'atendidos'}` : 'Nenhum agendamento pendente';
+    const late = pend.filter(x => x.late).length;
+    $('#fPrevWarn').hidden = !late;
+    $('#fPrevWarn').textContent = late ? `${late} ${late === 1 ? 'agendamento já passou' : 'agendamentos já passaram'} e não ${late === 1 ? 'foi concluído' : 'foram concluídos'}. Marque como Concluído ou Faltou na agenda.` : '';
+
+    if (finView === 'prev') {
+      const prows = [
+        ...pend.map(x => ({ date: x.date, t: x.time, title: `${svcLabel(x.service, x.extras)} · ${x.name}`, cat: x.late ? 'Atrasado · conclua na agenda' : x.courtesy ? 'Cortesia' : x.plan && !+x.price ? 'Incluso no plano' : 'Agendamento', v: x.recv, late: x.late })),
+        ...subsDue.map(({ s, p }) => ({ date: s.paid_until, t: '', title: `Mensalidade · ${s.name}`, cat: `${p.name} · vence`, v: +p.price }))
+      ].sort((p, q) => (p.date + p.t).localeCompare(q.date + q.t));
+      $('#finList').innerHTML = prows.length ? prows.map(x => `<li class="entry prev-entry ${x.late ? 'late' : ''}">
+        <div><b>${U.esc(x.title)}</b><small>${U.parse(x.date).getDate()}/${U.pad(U.parse(x.date).getMonth() + 1)}${x.t ? ' · ' + x.t : ''} · ${U.esc(x.cat)}</small></div>
+        <span class="v prev-v">${U.money(x.v)}</span></li>`).join('') : '<li class="empty">Nada previsto neste período.</li>';
+      return;
+    }
+
+    /* Lista combinada (realizados) */
     const rows = [
       ...services.map(x => ({ date: x.date, t: x.time, title: `${U.svc(x.service)?.name || x.service} · ${x.name}`, cat: 'Atendimento', v: x.price, pos: true })),
       ...extras.map(x => ({ date: x.date, t: '', title: x.desc, cat: x.cat, v: x.value, pos: true, id: x.id, kind: 'ganho' })),
@@ -481,6 +507,11 @@
     </li>`).join('') : '<li class="empty">Sem lançamentos neste período.</li>';
   }
 
+  let finView = 'real';
+  document.querySelectorAll('[data-flist]').forEach(b => b.addEventListener('click', () => {
+    finView = b.dataset.flist;
+    document.querySelectorAll('[data-flist]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderFin();
+  }));
   document.querySelectorAll('[data-period]').forEach(b => b.addEventListener('click', () => {
     period = b.dataset.period;
     document.querySelectorAll('[data-period]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderFin();
