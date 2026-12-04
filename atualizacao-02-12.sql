@@ -170,6 +170,7 @@ declare
   v_phone text := left(regexp_replace(coalesce(p_phone,''), '\D', '', 'g'), 13);
   v_extras text[]; v_extra_price numeric := 0;
 begin
+  select null::uuid as id, false as courtesy into v_sub;  -- começa vazio (cliente sem WhatsApp)
   if not is_admin() then raise exception 'SEM_PERMISSAO'; end if;
   if length(trim(coalesce(p_name,''))) < 2 then raise exception 'NOME_INVALIDO'; end if;
   if p_time !~ '^\d{2}:\d{2}$' then raise exception 'HORA_INVALIDA'; end if;
