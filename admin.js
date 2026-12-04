@@ -307,7 +307,7 @@
   const reg = { mode: 'now', plan: null, method: 'pix', seq: 0 };
   const rf = $('#regForm');
   function dayHours(iso) { return CONFIG.hours[U.parse(iso).getDay()] || ['08:00', '20:00']; }
-  function regDate() { return reg.mode === 'now' ? U.iso(new Date()) : agDate; }
+  function regDate() { return reg.mode === 'now' ? U.iso(new Date()) : (rf.rdate.value || agDate); }
   function nowSlot() { const d = new Date(); return U.toTime(Math.floor((d.getHours() * 60 + d.getMinutes()) / 30) * 30); }
 
   function openReg(mode) {
@@ -315,7 +315,9 @@
     if (mode === 'now') { agDate = U.iso(new Date()); renderAgenda(); }
     rf.reset(); rf.hidden = false;
     rf.done.checked = mode === 'now';
-    $('#regTitle').textContent = mode === 'now' ? 'Atender agora' : `Encaixar · ${U.longDate(agDate)}`;
+    $('#regDateWrap').hidden = mode === 'now';
+    rf.rdate.min = U.iso(new Date()); rf.rdate.value = mode === 'now' ? '' : (agDate < U.iso(new Date()) ? U.iso(new Date()) : agDate);
+    $('#regTitle').textContent = mode === 'now' ? 'Atender agora · hoje' : 'Encaixar cliente';
     fillReg(mode === 'now' ? nowSlot() : null);
     rf.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setTimeout(() => rf.service.focus({ preventScroll: true }), 350);
@@ -384,6 +386,7 @@
   $('#btnFit').addEventListener('click', () => openReg('fit'));
   $('#regClose').addEventListener('click', () => { rf.hidden = true; });
   rf.time.addEventListener('change', updateReg);
+  rf.rdate.addEventListener('change', () => { rf.time.value = ''; fillReg(); });
   rf.service.addEventListener('change', updateReg);
   rf.done.addEventListener('change', updateReg);
   $('#regAddons').addEventListener('change', updateReg);

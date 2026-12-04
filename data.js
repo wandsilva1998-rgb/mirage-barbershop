@@ -227,5 +227,6 @@ function errMsg(e) {
   if (m.includes('TELEFONE_INVALIDO')) return 'Informe um WhatsApp válido com DDD.';
   if (m.includes('Invalid login')) return 'E-mail ou senha incorretos.';
   if (/fetch|network/i.test(m)) return 'Sem conexão. Verifique a internet e tente de novo.';
-  return 'Não foi possível concluir. Tente novamente.';
+  if (/function .*does not exist|Could not find the function|schema cache/i.test(m)) return 'O banco está desatualizado: falta rodar um arquivo .sql no Supabase. Detalhe: ' + m;
+  return 'Não foi possível concluir. Detalhe: ' + m;
 }
