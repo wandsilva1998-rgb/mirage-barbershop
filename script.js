@@ -31,8 +31,21 @@
     cur = n;
     document.querySelectorAll('.step').forEach(el => { el.hidden = +el.dataset.step !== n; });
     document.querySelectorAll('.steps li').forEach((li, i) => li.classList.toggle('on', i < n));
-    $('#agendar').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    centerPanel();
   }
+  /* Centraliza o quadro de agendamento na tela (abaixo do cabeçalho fixo) */
+  function centerPanel() {
+    const panel = $('#agendar .panel'), r = panel.getBoundingClientRect();
+    const head = ($('.top')?.offsetHeight || 64) + 8, room = innerHeight - head;
+    const offset = r.height < room ? head + (room - r.height) / 2 : head;
+    scrollTo({ top: Math.max(0, scrollY + r.top - offset), behavior: reduce ? 'auto' : 'smooth' });
+  }
+  document.querySelectorAll('a[href="#agendar"]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    const sec = $('#agendar');
+    if (sec.classList.contains('in')) centerPanel();
+    else { sec.classList.add('in'); setTimeout(centerPanel, reduce ? 0 : 360); } // espera o efeito de entrada
+  }));
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => go(+b.dataset.back)));
 
   /* ---------- Dados ---------- */
