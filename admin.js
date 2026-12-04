@@ -576,7 +576,21 @@
   const METHOD = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão' };
   const addDays = (iso, n) => { const d = U.parse(iso); d.setDate(d.getDate() + n); return U.iso(d); };
   const dm = iso => { const d = U.parse(iso); return `${U.pad(d.getDate())}/${U.pad(d.getMonth() + 1)}`; };
-  let openPay = null, confirmCancel = null;
+  let openPay = null, confirmCancel = null, editSub = null;
+  const fmtD = iso => { if (!iso) return '—'; const d = U.parse(iso); return `${U.pad(d.getDate())}/${U.pad(d.getMonth() + 1)}/${d.getFullYear()}`; };
+  function editForm(s) {
+    const court = DB.plans().find(p => p.id === s.plan_id)?.courtesy;
+    return `<form class="edit-sub" data-editform="${s.id}">
+      <div class="grid2 nopad">
+        <label class="field full">Nome<input name="name" value="${U.esc(s.name)}"></label>
+        <label class="field full">WhatsApp<input name="phone" inputmode="numeric" value="${U.esc(s.phone)}"></label>
+        <label class="field">Mensalista desde<input name="since" type="date" value="${s.start_date || ''}"></label>
+        ${court ? '' : `<label class="field">Vencimento<input name="until" type="date" value="${s.paid_until}"></label>`}
+      </div>
+      ${court ? '' : '<p class="muted ed-note">Altere o vencimento só para corrigir. Pagamentos novos: use "Registrar pagamento".</p>'}
+      <div class="sc-actions"><button type="button" class="btn-ghost btn-sm" data-editclose>Voltar</button><button class="btn btn-sm">Salvar alterações</button></div>
+    </form>`;
+  }
 
   function subInfo(s) {
     const today = U.iso(new Date()), plan = DB.plans().find(p => p.id === s.plan_id) || { name: s.plan_id, price: 0, grace_days: 5 };
@@ -612,7 +626,8 @@
     const when = i.st === 'pendente' ? 'plano inativo até o 1º pagamento' : i.st === 'em_dia' ? `vence ${dm(s.paid_until)}${i.days <= 7 ? ` (em ${i.days} ${i.days === 1 ? 'dia' : 'dias'})` : ''}` : `venceu ${dm(s.paid_until)}`;
     const perCut = i.cuts ? U.money(i.paid / i.cuts) + '/corte' : '—';
     return `<li class="sub-card ${i.st}">
-      <div class="sc-top"><div><b>${U.esc(s.name)}</b><small>${U.esc(i.plan.name)} · ${when}</small></div><span class="st-pill ${i.st}">${label}</span></div>
+      <div class="sc-top"><div><b>${U.esc(s.name)}</b><small>${U.esc(i.plan.name)} · ${when}</small><small>Mensalista desde ${fmtD(s.start_date)}</small></div><span class="st-pill ${i.st}">${label}</span></div>
+      ${editSub === s.id ? editForm(s) : ''}
       ${i.usage ? `<p class="sc-quota">Cota do ciclo: <b>${i.usage}</b></p>` : ''}
       <div class="sc-stats"><span><b>${i.cuts}</b> atendimentos em 30 dias</span><span><b>${U.money(i.paid)}</b> pagos</span><span><b>${perCut}</b></span></div>
       ${i.next ? `<p class="sc-next">Próximo horário: ${dm(i.next.date)} às ${i.next.time}</p>` : ''}
@@ -624,6 +639,7 @@
         </form>` : `<div class="sc-actions">
           <button class="btn btn-sm" data-openpay="${s.id}">Registrar pagamento</button>
           <a class="btn-ghost btn-sm" href="${remindLink(s, i)}" target="_blank" rel="noopener">${i.st === 'em_dia' ? 'Lembrar' : 'Cobrar'}</a>
+          <button class="btn-ghost btn-sm" data-editsub="${s.id}">Editar</button>
           <button class="btn-ghost btn-sm danger" data-cancelsub="${s.id}">${confirmCancel === s.id ? 'Confirmar?' : 'Cancelar plano'}</button>
         </div>`}
     </li>`;
@@ -632,10 +648,11 @@
   function courtesyCard(s) {
     const i = subInfo(s);
     return `<li class="sub-card cortesia">
-      <div class="sc-top"><div><b>${U.esc(s.name)}</b><small>Cortesia · não gera cobrança</small></div><span class="st-pill gold"><span class="gold-txt">${U.esc(i.plan.name)}</span></span></div>
+      ${editSub === s.id ? editForm(s) : ''}
+      <div class="sc-top"><div><b>${U.esc(s.name)}</b><small>Cortesia · não gera cobrança</small><small>Desde ${fmtD(s.start_date)}</small></div><span class="st-pill gold"><span class="gold-txt">${U.esc(i.plan.name)}</span></span></div>
       <div class="sc-stats"><span><b>${i.cuts}</b> cortes em 30 dias</span><span><b>${U.money(i.courtesyVal)}</b> em cortesia (lançado como custo)</span></div>
       ${i.next ? `<p class="sc-next">Próximo horário: ${dm(i.next.date)} às ${i.next.time}</p>` : ''}
-      <div class="sc-actions"><button class="btn-ghost btn-sm danger" data-cancelsub="${s.id}">${confirmCancel === s.id ? 'Confirmar?' : 'Encerrar cortesia'}</button></div>
+      <div class="sc-actions"><button class="btn-ghost btn-sm" data-editsub="${s.id}">Editar</button><button class="btn-ghost btn-sm danger" data-cancelsub="${s.id}">${confirmCancel === s.id ? 'Confirmar?' : 'Encerrar cortesia'}</button></div>
     </li>`;
   }
 
@@ -670,10 +687,14 @@
   const parseMoney = v => parseFloat(String(v).replace(/\./g, '').replace(',', '.'));
   function syncSubForm() {
     const f = $('#subForm'), p = DB.plans().find(x => x.id === f.plan.value), c = !!p?.courtesy;
-    f.amount.closest('label').hidden = c; f.method.closest('label').hidden = c;
+    f.amount.closest('label').hidden = c; f.method.closest('label').hidden = c; f.paydate.closest('label').hidden = c || !f.method.value;
+    if (!f.since.value) f.since.value = U.iso(new Date());
+    if (!f.paydate.value) f.paydate.value = U.iso(new Date());
     if (p && !c) f.amount.value = String(p.price).replace('.', ',');
   }
   $('#subForm').plan.addEventListener('change', syncSubForm);
+  $('#subForm').method.addEventListener('change', syncSubForm);
+  $('#subForm').since.addEventListener('change', e => { const f = e.target.form; if (f.paydate.value < e.target.value) f.paydate.value = e.target.value; });
   $('#subForm').phone.addEventListener('input', e => {
     const v = e.target.value.replace(/\D/g, '').slice(0, 11);
     e.target.value = v.length > 6 ? `(${v.slice(0,2)}) ${v.slice(2, v.length - 4)}-${v.slice(-4)}` : v.length > 2 ? `(${v.slice(0,2)}) ${v.slice(2)}` : v;
@@ -685,11 +706,13 @@
     if (phone.length < 10) return err.textContent = 'Informe o WhatsApp com DDD.';
     const pl = DB.plans().find(x => x.id === f.plan.value), courtesy = !!pl?.courtesy;
     if (!courtesy && method && !(amount > 0)) return err.textContent = 'Informe o valor pago.';
+    if (f.since.value && f.since.value > U.iso(new Date())) return err.textContent = 'A data de entrada não pode ser no futuro.';
+    if (method && f.paydate.value && f.since.value && f.paydate.value < f.since.value) return err.textContent = 'O pagamento não pode ser antes da data de entrada.';
     err.textContent = '';
     act(async () => {
-      const today = U.iso(new Date());
-      const row = await DB.addSub({ name, phone, plan_id: f.plan.value, start_date: today, paid_until: addDays(today, -1), status: 'ativo' });
-      if (method && !courtesy) await DB.registerPayment(row.id, method, amount, today);
+      const today = U.iso(new Date()), since = f.since.value || today, payDate = f.paydate.value || today;
+      const row = await DB.addSub({ name, phone, plan_id: f.plan.value, start_date: since, paid_until: addDays(since, -1), status: 'ativo' });
+      if (method && !courtesy) await DB.registerPayment(row.id, method, amount, payDate);
       f.reset(); f.closest('details').open = false; syncSubForm();
       toast(courtesy ? `${name} cadastrado no plano ${pl.name} (cortesia).` : method ? `${name} cadastrado. Plano válido por 1 mês.` : `${name} cadastrado. Registre o pagamento para ativar o plano.`);
     });
@@ -698,6 +721,8 @@
     const t = e.target;
     if (t.closest('[data-openpay]')) { openPay = t.closest('[data-openpay]').dataset.openpay; confirmCancel = null; return renderPlans(); }
     if (t.closest('[data-paycancel]')) { openPay = null; return renderPlans(); }
+    if (t.closest('[data-editsub]')) { editSub = t.closest('[data-editsub]').dataset.editsub; openPay = null; return renderPlans(); }
+    if (t.closest('[data-editclose]')) { editSub = null; return renderPlans(); }
     const m = t.closest('.pay-form [data-m]');
     if (m) { m.parentElement.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x === m)); return; }
     const c = t.closest('[data-cancelsub]');
@@ -707,6 +732,16 @@
     }
   });
   $('#plaLists').addEventListener('submit', e => {
+    const ef = e.target.closest('.edit-sub');
+    if (ef) {
+      e.preventDefault();
+      const name = ef.name.value.trim(), phone = ef.phone.value.replace(/\D/g, ''), since = ef.since.value;
+      if (name.length < 2 || phone.length < 10 || !since) return toast('Preencha nome, WhatsApp (com DDD) e a data de entrada.');
+      if (since > U.iso(new Date())) return toast('A data de entrada não pode ser no futuro.');
+      const patch = { name, phone, start_date: since }; if (ef.until) patch.paid_until = ef.until.value;
+      editSub = null;
+      return act(async () => { await DB.updateSub(ef.dataset.editform, patch); toast(`Dados de ${name} atualizados.`); });
+    }
     const f = e.target.closest('.pay-form'); if (!f) return; e.preventDefault();
     const method = f.querySelector('[data-m][aria-pressed="true"]').dataset.m, amount = parseMoney(f.amount.value), date = f.date.value;
     if (!(amount > 0) || !date) return toast('Informe valor e data.');

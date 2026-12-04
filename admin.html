@@ -187,7 +187,9 @@
         <label class="field full">WhatsApp<input name="phone" type="tel" inputmode="numeric" required placeholder="(41) 99999-9999"></label>
         <label class="field">Plano<select name="plan"></select></label>
         <label class="field">Valor pago (R$)<input name="amount" inputmode="decimal"></label>
-        <label class="field full">Pagamento do 1º mês<select name="method">
+        <label class="field">Mensalista desde<input name="since" type="date"></label>
+        <label class="field">Data do pagamento<input name="paydate" type="date"></label>
+        <label class="field full">Forma de pagamento<select name="method">
           <option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option>
           <option value="">Ainda não pagou</option></select></label>
         <p class="err full" id="subErr" role="alert"></p>

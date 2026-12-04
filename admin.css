@@ -280,3 +280,6 @@ body.admin select{max-width:100%;text-overflow:ellipsis}
 .addon-ck{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:12px;background:var(--ivory);cursor:pointer;font-size:14px}
 .addon-ck input{width:20px;height:20px;accent-color:var(--wood)}
 .addon-ck span{flex:1}.addon-ck b{font-weight:600}
+.sc-top small+small{display:block;font-size:11.5px;color:var(--muted);opacity:.85}
+.edit-sub{display:grid;gap:8px;background:var(--ivory);border-radius:14px;padding:12px}
+.ed-note{font-size:12px}
