@@ -394,3 +394,4 @@ body.cf-open{overflow:hidden}
 .act-btn.wa svg{color:#25D366}
 .gcal{font-size:13px;color:var(--muted);text-align:center;min-height:36px;display:flex;align-items:center;justify-content:center}
 .wa-cancel{margin-top:4px}
+.addon-note{font-size:13.5px;color:var(--muted);margin-top:12px;text-align:center}

@@ -14,8 +14,7 @@
   /* ---------- Conteúdo fixo ---------- */
   function renderServices() {
     const ad = addons();
-    $('#addonList').innerHTML = ad.length ? `<p class="addon-title">Adicionais <span>feitos junto com o cabelo</span></p>
-      <ul class="addon-list">${ad.map(s => `<li><span>${U.esc(s.name)}</span><b>+ ${U.money(s.price)}</b></li>`).join('')}</ul>` : '';
+    $('#addonList').innerHTML = ad.length ? `<p class="addon-note">${ad.map(s => U.esc(s.name)).join(' e ')} também podem ser adicionados ao cabelo, sem tempo extra.</p>` : '';
     $('#serviceList').innerHTML = mainServices().map(s => `
       <li class="svc"><div><b>${U.esc(s.name)}</b><span>${U.esc(s.desc)} · ${s.minutes} min</span></div><strong>${U.money(s.price)}</strong></li>`).join('');
   }
