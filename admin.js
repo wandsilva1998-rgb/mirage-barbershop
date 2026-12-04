@@ -217,9 +217,9 @@
   function confirmLink(b) {
     const d = U.parse(b.date), dd = `${U.wdLong[d.getDay()]}, ${U.pad(d.getDate())}/${U.pad(d.getMonth() + 1)}`;
     const val = b.courtesy ? 'cortesia' : b.plan && !(+b.price) ? 'incluso no seu plano' : U.money(b.price);
-    const msg = `Olá, ${b.name.split(' ')[0]}! Seu horário na Mirage Barbershop está confirmado ✂️\n\n`
-      + `📅 ${dd} às ${b.time}\n💈 ${svcLabel(b.service, b.extras)}\n💰 ${val}\n📍 Rua José Alcides de Lima, 3336 - Capão Raso\n\n`
-      + 'Chegue 5 minutinhos antes. Se precisar desmarcar ou remarcar, é só responder aqui.';
+    const msg = `Olá, ${b.name.split(' ')[0]}! Seu horário na Mirage Barbershop está confirmado!\n`
+      + `${dd} às ${b.time}\n${svcLabel(b.service, b.extras)} - ${val}\nRua José Alcides de Lima, 3336 - Capão Raso\n\n`
+      + 'Chegue 5min antes. Se precisar desmarcar ou remarcar, é só responder aqui.';
     return `https://wa.me/55${b.phone}?text=${encodeURIComponent(msg)}`;
   }
 

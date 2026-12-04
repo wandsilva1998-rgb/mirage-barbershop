@@ -290,25 +290,7 @@
     const msg = `Olá! Acabei de agendar pelo site da Mirage Barbershop.\n\n` +
       `Nome: ${name}\nData: ${dd}\nHorário: ${state.time}\nServiço: ${label}\nValor: ${value}\n\nPode confirmar, por favor?`;
     $('#waConfirm').href = `https://wa.me/${SHOP_WA}?text=${encodeURIComponent(msg)}`;
-    const g = x => x.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-    $('#gCal').href = 'https://calendar.google.com/calendar/render?action=TEMPLATE'
-      + `&text=${encodeURIComponent('Mirage Barbershop · ' + label)}&dates=${g(start)}/${g(end)}`
-      + `&details=${encodeURIComponent('Agendado pelo site. Chegue 5 min antes. WhatsApp: (41) 99515-5410')}&location=${encodeURIComponent(SHOP_ADDR)}`;
   }
-  $('#addCal').addEventListener('click', () => {
-    if (!lastBooking) return;
-    const b = lastBooking, z = x => x.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mirage Barbershop//Agenda//PT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-      'BEGIN:VEVENT', `UID:${z(b.start)}-${Math.random().toString(36).slice(2)}@mirage`, `DTSTAMP:${z(new Date())}`,
-      `DTSTART:${z(b.start)}`, `DTEND:${z(b.end)}`, `SUMMARY:Mirage Barbershop · ${b.label}`,
-      `LOCATION:${SHOP_ADDR.replace(/,/g, '\\,')}`, `DESCRIPTION:Valor: ${b.value.replace(/,/g, '\\,')}. Chegue 5 min antes. WhatsApp: (41) 99515-5410`,
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Amanhã você tem horário na Mirage Barbershop', 'TRIGGER:-P1D', 'END:VALARM',
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Seu horário na Mirage é daqui a 2 horas', 'TRIGGER:-PT2H', 'END:VALARM',
-      'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-    const a = document.createElement('a'); a.href = url; a.download = 'horario-mirage.ics';
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-  });
 
   /* ---------- Pop-up: confirmar nome e WhatsApp ---------- */
   const cf = $('#confirm');
