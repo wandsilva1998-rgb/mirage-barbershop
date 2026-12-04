@@ -382,3 +382,15 @@ h3{font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
 .cf-data b{font-size:16px;font-weight:600;color:#fff;overflow-wrap:anywhere;text-align:right}
 .cf-actions{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
 body.cf-open{overflow:hidden}
+/* Ações após agendar */
+.done-actions{display:grid;gap:8px;margin:4px 0 16px;text-align:left}
+.act-btn{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:12px 14px;border-radius:16px;border:1px solid var(--line2);background:#18181B;text-decoration:none;color:var(--ink);transition:background .2s,border-color .2s,transform .15s}
+.act-btn:active{transform:scale(.98)}
+.act-btn svg{width:26px;height:26px;color:var(--gold);flex:none}
+.act-btn b{display:block;font-size:15px;font-weight:600}
+.act-btn small{display:block;font-size:12.5px;color:var(--muted)}
+.act-btn:hover{border-color:var(--gold2)}
+.act-btn.wa{border-color:rgba(37,211,102,.35);background:rgba(37,211,102,.07)}
+.act-btn.wa svg{color:#25D366}
+.gcal{font-size:13px;color:var(--muted);text-align:center;min-height:36px;display:flex;align-items:center;justify-content:center}
+.wa-cancel{margin-top:4px}

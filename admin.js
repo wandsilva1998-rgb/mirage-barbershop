@@ -129,6 +129,7 @@
           ? `<button class="ok" data-act="concluido" data-id="${b.id}">Concluir</button>
              <button data-act="faltou" data-id="${b.id}">Faltou</button>
              <button data-act="cancelado" data-id="${b.id}">Cancelar</button>
+             ${b.phone ? `<a class="cf-send ${b.confirm_sent ? 'sent' : ''}" data-confirm="${b.id}" href="${confirmLink(b)}" target="_blank" rel="noopener">${b.confirm_sent ? '✓ Confirmação enviada' : 'Enviar confirmação'}</a>` : ''}
              <button class="mv" data-move="${b.id}" aria-expanded="${mv.id === b.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>Mudar horário</button>`
           : `<button data-act="agendado" data-id="${b.id}">Desfazer</button>`}</div>
         ${mv.id === b.id ? movePanel(b) : ''}
@@ -183,6 +184,12 @@
   }
   $('#agList').addEventListener('click', e => {
     const t = e.target;
+    const cs = t.closest('[data-confirm]');
+    if (cs && !cs.classList.contains('sent')) {
+      const id = cs.dataset.confirm; // o link abre o WhatsApp; aqui só marcamos como enviado
+      DB.markConfirmed(id).then(() => renderAgenda()).catch(() => {});
+      return;
+    }
     const open = t.closest('[data-move]');
     if (open) {
       const b = DB.bookings().find(x => x.id === open.dataset.move);
@@ -205,6 +212,15 @@
   });
   function toastHtml(html) {
     toast(''); const t = $('#toast'); t.innerHTML = html; clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 8000);
+  }
+
+  function confirmLink(b) {
+    const d = U.parse(b.date), dd = `${U.wdLong[d.getDay()]}, ${U.pad(d.getDate())}/${U.pad(d.getMonth() + 1)}`;
+    const val = b.courtesy ? 'cortesia' : b.plan && !(+b.price) ? 'incluso no seu plano' : U.money(b.price);
+    const msg = `Olá, ${b.name.split(' ')[0]}! Seu horário na Mirage Barbershop está confirmado ✂️\n\n`
+      + `📅 ${dd} às ${b.time}\n💈 ${svcLabel(b.service, b.extras)}\n💰 ${val}\n📍 Rua José Alcides de Lima, 3336 - Capão Raso\n\n`
+      + 'Chegue 5 minutinhos antes. Se precisar desmarcar ou remarcar, é só responder aqui.';
+    return `https://wa.me/55${b.phone}?text=${encodeURIComponent(msg)}`;
   }
 
   function planOfBooking(b) {

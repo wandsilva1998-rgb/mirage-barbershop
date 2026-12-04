@@ -883,3 +883,5 @@ begin
   return v_id;
 end $$;
 grant execute on function admin_booking(date, text, text, text, text, text, boolean, text, text[]) to authenticated;
+-- MIRAGE — marca quando a barbearia enviou a confirmação pelo WhatsApp
+alter table bookings add column if not exists confirm_sent timestamptz;

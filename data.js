@@ -130,6 +130,11 @@ const DB = {
     ok(await sb.rpc('register_payment', { p_sub: id, p_method: method, p_amount: amount, p_date: date }));
     await this.loadAdmin();
   },
+  async markConfirmed(id) {
+    need(); const when = new Date().toISOString();
+    ok(await sb.from('bookings').update({ confirm_sent: when }).eq('id', id));
+    const it = cache.bookings.find(x => x.id === id); if (it) it.confirm_sent = when;
+  },
   async reschedule(id, date, time) {
     need();
     ok(await sb.rpc('reschedule_booking', { p_id: id, p_date: date, p_time: time }));

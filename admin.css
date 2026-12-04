@@ -289,3 +289,5 @@ body.admin select{max-width:100%;text-overflow:ellipsis}
 .auth-box .sub{margin:0 0 2px}
 .auth-box>.muted{margin-bottom:12px;font-size:14px}
 .okmsg{background:#EEF5EA;border:1px solid #B9D3AF;color:#3F6338;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:8px}
+.appt .ops .cf-send{display:inline-flex;align-items:center;font-size:12.5px;padding:7px 12px;border-radius:10px;border:1px solid #25D366;color:#1E8E49;background:#EFFAF3;text-decoration:none;font-weight:600}
+.appt .ops .cf-send.sent{border-color:var(--line);color:var(--muted);background:var(--bg);font-weight:500}
