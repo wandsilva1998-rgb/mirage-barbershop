@@ -124,7 +124,8 @@
             <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="(41) 99999-9999"></span>
           </label>
           <div id="planNote" aria-live="polite"></div>
-          <p class="privacy">Usamos seu nome e WhatsApp só para este agendamento.</p>
+          <p class="check-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>
+            <span><b>Confira seus dados com atenção.</b> Se precisarmos falar sobre o seu horário, entraremos em contato pelo WhatsApp informado.</span></p>
           <p class="err" id="formErr" role="alert"></p>
           <div class="actions">
             <button type="button" class="btn-ghost" data-back="2">Voltar</button>
@@ -218,6 +219,20 @@
     <small>© <span id="yr"></span> Mirage Barbershop · Curitiba/PR</small>
   </div>
 </footer>
+
+<!-- Confirmação dos dados -->
+<div class="confirm" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+  <div class="cf-card">
+    <div class="cf-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12z"/></svg></div>
+    <h3 id="cfTitle">Seus dados estão corretos?</h3>
+    <p>Se precisarmos falar sobre o seu horário, vamos entrar em contato por este WhatsApp.</p>
+    <div class="cf-data"><div><span>Nome</span><b id="cfName"></b></div><div><span>WhatsApp</span><b id="cfPhone"></b></div></div>
+    <div class="cf-actions">
+      <button type="button" class="btn-ghost" id="cfEdit">Corrigir</button>
+      <button type="button" class="btn" id="cfOk">Está certo, confirmar</button>
+    </div>
+  </div>
+</div>
 
 <!-- CTA fixo no celular -->
 <div class="dock" id="dock" aria-hidden="true">

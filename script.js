@@ -232,6 +232,8 @@
     const name = f.name.value.trim(), digits = phone.value.replace(/\D/g, '');
     if (name.length < 2) return $('#formErr').textContent = 'Informe seu nome.';
     if (digits.length < 10) return $('#formErr').textContent = 'Informe um WhatsApp válido com DDD.';
+    if (!f.dataset.confirmed) { openConfirm(name, phone.value); return; }
+    delete f.dataset.confirmed;
 
     btn.disabled = true; btn.textContent = 'Enviando…'; $('#formErr').textContent = '';
     const payload = { date: state.date, time: state.time, service: state.service, name, phone: digits, extras: state.extras };
@@ -259,6 +261,20 @@
       if (/HORARIO_OCUPADO|HORARIO_LIVRE|FILA_CHEIA/.test(String(err?.message))) refresh();
     } finally { btn.disabled = false; btn.textContent = label; }
   });
+
+  /* ---------- Pop-up: confirmar nome e WhatsApp ---------- */
+  const cf = $('#confirm');
+  function openConfirm(name, ph) {
+    $('#cfName').textContent = name; $('#cfPhone').textContent = ph;
+    cf.hidden = false; document.body.classList.add('cf-open');
+    requestAnimationFrame(() => cf.classList.add('on'));
+    setTimeout(() => $('#cfOk').focus(), 50);
+  }
+  function closeConfirm() { cf.classList.remove('on'); document.body.classList.remove('cf-open'); setTimeout(() => cf.hidden = true, 200); }
+  $('#cfEdit').addEventListener('click', () => { closeConfirm(); setTimeout(() => $('#form [name=phone]').focus(), 220); });
+  $('#cfOk').addEventListener('click', () => { closeConfirm(); const f = $('#form'); f.dataset.confirmed = '1'; f.requestSubmit(); });
+  cf.addEventListener('click', e => { if (e.target === cf) closeConfirm(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !cf.hidden) closeConfirm(); });
 
   $('#again').addEventListener('click', () => { Object.assign(state, { time: null, service: null, wait: false }); go(1); refresh(); });
 
