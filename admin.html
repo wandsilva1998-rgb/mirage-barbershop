@@ -29,6 +29,28 @@
     </label>
     <p class="err" id="loginErr" role="alert"></p>
     <button class="btn btn-lg">Entrar</button>
+    <button type="button" class="link forgot" id="forgotLink">Esqueci minha senha</button>
+  </form>
+
+  <!-- Esqueci a senha -->
+  <form id="forgotForm" class="auth-box" hidden novalidate>
+    <h2 class="sub">Recuperar senha</h2>
+    <p class="muted">Informe seu e-mail de acesso. Vamos enviar um link para você criar uma senha nova.</p>
+    <label class="field">E-mail<input id="fEmail" type="email" autocomplete="username" required></label>
+    <p class="err" id="fErr" role="alert"></p>
+    <p class="okmsg" id="fOk" role="status" hidden></p>
+    <button class="btn btn-lg">Enviar link</button>
+    <button type="button" class="link forgot" id="backLogin">← Voltar para o login</button>
+  </form>
+
+  <!-- Nova senha (aberto pelo link do e-mail) -->
+  <form id="resetForm" class="auth-box" hidden novalidate>
+    <h2 class="sub">Criar nova senha</h2>
+    <p class="muted">Escolha uma senha com pelo menos 8 caracteres.</p>
+    <label class="field">Nova senha<input id="np1" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label class="field">Repita a nova senha<input id="np2" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p class="err" id="rErr" role="alert"></p>
+    <button class="btn btn-lg">Salvar nova senha</button>
   </form>
   <a href="index.html" class="muted back">← Voltar ao site</a>
 </section>

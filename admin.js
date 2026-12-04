@@ -22,6 +22,45 @@
     } catch (err) { $('#loginErr').textContent = errMsg(err); }
     finally { btn.disabled = false; btn.textContent = 'Entrar'; }
   });
+  /* ---------- Esqueci a senha ---------- */
+  const isRecovery = /type=recovery/.test(location.hash) || /type=recovery/.test(location.search);
+  const authView = v => { $('#loginForm').hidden = v !== 'login'; $('#forgotForm').hidden = v !== 'forgot'; $('#resetForm').hidden = v !== 'reset';
+    document.querySelector('#login > .muted').hidden = v !== 'login'; };
+  $('#forgotLink').addEventListener('click', () => { $('#fEmail').value = $('#email').value; $('#fOk').hidden = true; authView('forgot'); $('#fEmail').focus(); });
+  $('#backLogin').addEventListener('click', () => authView('login'));
+  $('#forgotForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('.btn'), email = $('#fEmail').value.trim();
+    $('#fErr').textContent = ''; $('#fOk').hidden = true;
+    if (!/^\S+@\S+\.\S+$/.test(email)) return $('#fErr').textContent = 'Informe um e-mail válido.';
+    try {
+      need(); btn.disabled = true; btn.textContent = 'Enviando…';
+      const r = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      if (r.error) throw r.error;
+      $('#fOk').textContent = 'Pronto! Se esse e-mail tiver acesso, você vai receber o link em alguns minutos. Confira também a caixa de spam.';
+      $('#fOk').hidden = false;
+    } catch (err) {
+      $('#fErr').textContent = /rate|security purposes|seconds/i.test(String(err?.message)) ? 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' : errMsg(err);
+    } finally { btn.disabled = false; btn.textContent = 'Enviar link'; }
+  });
+  $('#resetForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('.btn'), p1 = $('#np1').value, p2 = $('#np2').value;
+    $('#rErr').textContent = '';
+    if (p1.length < 8) return $('#rErr').textContent = 'A senha precisa ter pelo menos 8 caracteres.';
+    if (p1 !== p2) return $('#rErr').textContent = 'As duas senhas não são iguais.';
+    try {
+      need(); btn.disabled = true; btn.textContent = 'Salvando…';
+      const r = await sb.auth.updateUser({ password: p1 });
+      if (r.error) throw r.error;
+      try { history.replaceState(null, '', location.pathname); } catch {}
+      toast('Senha alterada com sucesso.');
+      authView('login'); const s = await sb.auth.getSession(); await show(s.data.session);
+    } catch (err) {
+      $('#rErr').textContent = /expired|invalid|session/i.test(String(err?.message)) ? 'O link expirou. Volte e peça um novo em "Esqueci minha senha".' : errMsg(err);
+    } finally { btn.disabled = false; btn.textContent = 'Salvar nova senha'; }
+  });
+
   $('#logout').addEventListener('click', async () => { if (sb) await sb.auth.signOut(); location.reload(); });
 
   /* Ações com tratamento de erro */
@@ -779,5 +818,10 @@
   }
 
   if (!sb) { $('#loginErr').textContent = errMsg(new Error('NAO_CONFIGURADO')); }
+  else if (isRecovery) {
+    // veio pelo link do e-mail: mostra "Criar nova senha" antes de abrir o painel
+    $('#login').hidden = false; $('#panel').hidden = true; authView('reset');
+    sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') authView('reset'); });
+  }
   else sb.auth.getSession().then(r => show(r.data.session));
 })();

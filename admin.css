@@ -283,3 +283,9 @@ body.admin select{max-width:100%;text-overflow:ellipsis}
 .sc-top small+small{display:block;font-size:11.5px;color:var(--muted);opacity:.85}
 .edit-sub{display:grid;gap:8px;background:var(--ivory);border-radius:14px;padding:12px}
 .ed-note{font-size:12px}
+/* Esqueci a senha */
+.link.forgot{display:block;margin:14px auto 0;font-size:14px;min-height:44px;color:var(--bronze-d)}
+.auth-box{margin-top:28px;text-align:left;display:grid;gap:4px}
+.auth-box .sub{margin:0 0 2px}
+.auth-box>.muted{margin-bottom:12px;font-size:14px}
+.okmsg{background:#EEF5EA;border:1px solid #B9D3AF;color:#3F6338;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:8px}
