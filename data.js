@@ -20,7 +20,7 @@ const CONFIG = {
   ],
   // 0=Dom ... 6=Sáb. null = fechado
   hours: { 0: null, 1: null, 2: ['10:00','19:00'], 3: ['10:00','19:00'], 4: ['10:00','19:00'], 5: ['10:00','19:00'], 6: ['10:00','19:00'] },
-  slotMinutes: 60,
+  slotMinutes: 30, // horários de 30 em 30 min (cada serviço continua durando o tempo cadastrado)
   daysAhead: 14
 };
 

@@ -65,10 +65,12 @@
     const busy = busyRanges(iso), now = new Date();
     const isToday = iso === U.iso(now), nowMin = now.getHours()*60 + now.getMinutes();
     const starts = DB.bookings().filter(b => b.date === iso && b.status !== 'cancelado');
+    const dur = Math.min(...mainServices().map(s => s.minutes || 60)), close = U.toMin(h[1]);
     const out = [];
-    for (let m = U.toMin(h[0]); m < U.toMin(h[1]); m += CONFIG.slotMinutes) {
+    for (let m = U.toMin(h[0]); m + dur <= close; m += CONFIG.slotMinutes) {
       const time = U.toTime(m), past = isToday && m <= nowMin + 15;
-      const taken = busy.some(([s,e]) => m >= s && m < e);
+      // livre só se o atendimento inteiro (60 min) couber antes do próximo cliente
+      const taken = busy.some(([s,e]) => m < e && m + dur > s);
       const bk = starts.find(b => b.time === time);
       let st = 'free';
       if (past) st = 'off';
