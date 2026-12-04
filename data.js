@@ -13,7 +13,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_fWfEMy4aI1NnV85_fWqQUg_Tal3ZJvS';
 const CONFIG = {
   services: [ // usado só até carregar do banco (valores de 02/12)
     { id: 'corte',       name: 'Cabelo',         desc: 'Máquina e tesoura, acabamento na navalha', price: 40, minutes: 60, uses: { corte: 1 } },
-    { id: 'corte-rapido', name: 'Retoque', desc: 'Ajuste no degradê e pequenas correções', price: 25, minutes: 30, uses: { corte: 1 } },
+    { id: 'corte-rapido', name: 'Retoque', desc: 'Ajuste no degradê e pequenas correções', price: 45, minutes: 30, uses: { corte: 1 } },
     { id: 'barba',       name: 'Barba',          desc: 'Toalha quente, navalha e hidratação',      price: 25, minutes: 30, uses: { barba: 1 } },
     { id: 'corte-barba', name: 'Cabelo e barba', desc: 'O combo completo',                         price: 60, minutes: 60, uses: { corte: 1, barba: 1 } },
     { id: 'pezinho',     name: 'Pezinho',        desc: 'Acabamento do contorno do cabelo',         price: 15, minutes: 30, addon: true, uses: { pezinho: 1 } },
