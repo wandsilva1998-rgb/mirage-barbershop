@@ -151,6 +151,11 @@ const DB = {
     ok(await sb.rpc('reschedule_booking', { p_id: id, p_date: date, p_time: time }));
     await this.loadAdmin();
   },
+  async changeService(id, service, extras) {
+    need();
+    ok(await sb.rpc('change_service', { p_id: id, p_service: service, p_extras: extras || [] }));
+    await this.loadAdmin();
+  },
   async adminBooking(o) {
     need();
     ok(await sb.rpc('admin_booking', { p_date: o.date, p_time: o.time, p_service: o.service, p_name: o.name,

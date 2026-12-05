@@ -142,9 +142,10 @@
              <button data-act="faltou" data-id="${b.id}">Faltou</button>
              <button data-act="cancelado" data-id="${b.id}">Cancelar</button>
              ${b.phone ? `<a class="cf-send ${b.confirm_sent ? 'sent' : ''}" data-confirm="${b.id}" href="${confirmLink(b)}" target="_blank" rel="noopener">${b.confirm_sent ? '✓ Confirmação enviada' : 'Enviar confirmação'}</a>` : ''}
-             <button class="mv" data-move="${b.id}" aria-expanded="${mv.id === b.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>Mudar horário</button>`
+             <button class="mv" data-move="${b.id}" aria-expanded="${mv.id === b.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>Mudar horário</button>
+             <button class="mv" data-svc="${b.id}" aria-expanded="${sv.id === b.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg>Mudar serviço</button>`
           : `<button data-act="agendado" data-id="${b.id}">Desfazer</button>`}</div>
-        ${mv.id === b.id ? movePanel(b) : ''}
+        ${mv.id === b.id ? movePanel(b) : ''}${sv.id === b.id ? svcPanel(b) : ''}
       </li>`;
     }).join('') : '<li class="empty">Nenhum agendamento neste dia.</li>';
     renderWait(); renderBlocks(); renderReminders(); if (!rf.hidden) fillReg();
@@ -183,6 +184,62 @@
       ${remOpen ? `<ul class="rem-list">${list.map(b => `<li><div><b>${b.time} · ${U.esc(b.name)}</b><small>${U.esc(svcLabel(b.service, b.extras))}</small></div>
         <a class="cf-send ${b.reminder_sent ? 'sent' : ''}" data-remind="${b.id}" href="${remindLinkBk(b)}" target="_blank" rel="noopener">${b.reminder_sent ? '✓ Enviado' : 'Enviar lembrete'}</a></li>`).join('')}</ul>` : ''}`;
   }
+
+  /* ---------- Mudar serviço ---------- */
+  const sv = { id: null, service: null, extras: [] };
+  function svcFits(b, svcId) {
+    const dur = U.svc(svcId)?.minutes || CONFIG.slotMinutes, s0 = U.toMin(b.time), s1 = s0 + dur;
+    const h = CONFIG.hours[U.parse(b.date).getDay()];
+    if (h && s1 > U.toMin(h[1])) return false;
+    return !DB.bookings().some(x => x.date === b.date && x.status !== 'cancelado' && x.id !== b.id
+      && s0 < U.toMin(x.time) + (U.svc(x.service)?.minutes || CONFIG.slotMinutes) && s1 > U.toMin(x.time))
+      && !DB.blocks().some(k => k.date === b.date && U.toMin(k.time) > s0 && U.toMin(k.time) < s1);
+  }
+  function svcPanel(b) {
+    const main = CONFIG.services.filter(s => !s.addon);
+    const host = ADDON_HOSTS.includes(sv.service);
+    const total = (U.svc(sv.service)?.price || 0) + (host ? sv.extras.reduce((t, e) => t + (U.svc(e)?.price || 0), 0) : 0);
+    const same = sv.service === b.service && [...(host ? sv.extras : [])].sort().join() === [...(b.extras || [])].sort().join();
+    return `<div class="move" role="group" aria-label="Mudar serviço de ${U.esc(b.name)}">
+      <p class="mv-cur">Atual: <b>${U.esc(svcLabel(b.service, b.extras))}</b></p>
+      <div class="sv-list">${main.map(s => { const fit = s.id === b.service || svcFits(b, s.id);
+        return `<button type="button" data-svpick="${s.id}" class="${s.id === sv.service ? 'on' : ''}" ${fit ? '' : 'disabled'}>
+          <span>${U.esc(s.name)}<small>${fit ? s.minutes + ' min' : 'não cabe: bate no próximo horário'}</small></span><b>${U.money(s.price)}</b></button>`; }).join('')}</div>
+      ${host && addons().length ? `<div class="reg-addons"><span class="lbl">Adicionais (junto com o cabelo)</span>${addons().map(a =>
+        `<label class="addon-ck"><input type="checkbox" data-svextra="${a.id}" ${sv.extras.includes(a.id) ? 'checked' : ''}><span>${U.esc(a.name)}</span><b>+ ${U.money(a.price)}</b></label>`).join('')}</div>` : ''}
+      <div class="mv-actions">
+        <button type="button" class="btn-ghost btn-sm" data-svclose>Fechar</button>
+        <button type="button" class="btn btn-sm" data-svok ${same ? 'disabled' : ''}>${same ? 'Escolha o novo serviço' : `Salvar · ${U.money(total)}`}</button>
+      </div>
+      ${b.plan || b.courtesy ? '<p class="mv-cur">O valor do plano/cortesia é recalculado ao salvar.</p>' : ''}
+    </div>`;
+  }
+  $('#agList').addEventListener('change', e => {
+    const x = e.target.closest('[data-svextra]'); if (!x) return;
+    const id = x.dataset.svextra;
+    sv.extras = x.checked ? [...new Set([...sv.extras, id])] : sv.extras.filter(v => v !== id);
+    renderAgenda();
+  });
+  $('#agList').addEventListener('click', e => {
+    const t = e.target;
+    const op = t.closest('[data-svc]');
+    if (op) {
+      const b = DB.bookings().find(x => x.id === op.dataset.svc);
+      if (sv.id === b.id) { sv.id = null; return renderAgenda(); }
+      mv.id = null; Object.assign(sv, { id: b.id, service: b.service, extras: [...(b.extras || [])] }); return renderAgenda();
+    }
+    if (t.closest('[data-svclose]')) { sv.id = null; return renderAgenda(); }
+    const pk = t.closest('[data-svpick]'); if (pk) { sv.service = pk.dataset.svpick; return renderAgenda(); }
+    if (t.closest('[data-svok]')) {
+      const b = DB.bookings().find(x => x.id === sv.id);
+      const extras = ADDON_HOSTS.includes(sv.service) ? sv.extras : [];
+      act(async () => {
+        await DB.changeService(b.id, sv.service, extras);
+        sv.id = null;
+        toast(`Serviço de ${b.name.split(' ')[0]} mudado para ${svcLabel(sv.service || b.service, extras)}.`);
+      });
+    }
+  });
 
   /* ---------- Mudar horário ---------- */
   const mv = { id: null, date: null, time: null, done: null };
@@ -240,7 +297,7 @@
     if (open) {
       const b = DB.bookings().find(x => x.id === open.dataset.move);
       if (mv.id === b.id) { mv.id = null; return renderAgenda(); }
-      Object.assign(mv, { id: b.id, date: b.date, time: null }); return renderAgenda();
+      sv.id = null; Object.assign(mv, { id: b.id, date: b.date, time: null }); return renderAgenda();
     }
     if (t.closest('[data-mvclose]')) { mv.id = null; return renderAgenda(); }
     const d = t.closest('[data-mvday]'); if (d) { mv.date = d.dataset.mvday; mv.time = null; return renderAgenda(); }

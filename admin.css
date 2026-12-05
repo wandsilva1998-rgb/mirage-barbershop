@@ -333,3 +333,13 @@ body.admin select{max-width:100%;text-overflow:ellipsis}
 .rem-list b{display:block;font-size:14px;font-weight:600}.rem-list small{font-size:12.5px;color:var(--muted)}
 .rem-list .cf-send{display:inline-flex;align-items:center;min-height:38px;font-size:12.5px;padding:0 12px;border-radius:10px;border:1px solid #25D366;color:#1E8E49;background:#EFFAF3;text-decoration:none;font-weight:600;white-space:nowrap}
 .rem-list .cf-send.sent{border-color:var(--line);color:var(--muted);background:var(--bg);font-weight:500}
+
+.sv-list{display:grid;gap:6px}
+.sv-list button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:8px 12px;border-radius:12px;background:#fff;border:1px solid rgba(33,30,25,.1);text-align:left}
+.sv-list button span{display:flex;flex-direction:column;font-weight:600;font-size:14px}
+.sv-list button small{font-weight:400;font-size:11.5px;color:var(--muted)}
+.sv-list button b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sv-list button.on{background:var(--wood);border-color:var(--wood);color:var(--ivory)}
+.sv-list button.on small{color:var(--bronze-l)}
+.sv-list button:disabled{opacity:.4}
+.move .addon-ck{background:#fff}
