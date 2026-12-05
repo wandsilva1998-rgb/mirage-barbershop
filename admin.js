@@ -97,7 +97,7 @@
       el.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { agDate = b.dataset.d; renderAgenda(); } });
     }
     const t = new Date(); t.setHours(0,0,0,0); let html = '';
-    for (let i = 0; i < 21; i++) {
+    for (let i = 0; i < 92; i++) {
       const d = new Date(t); d.setDate(t.getDate() + i); const iso = U.iso(d);
       const n = DB.bookings().filter(b => b.date === iso && b.status !== 'cancelado').length;
       const f = DB.waitlist().filter(w => w.date === iso).length;
@@ -260,7 +260,7 @@
   function movePanel(b) {
     const t = new Date(); t.setHours(0,0,0,0);
     let days = '';
-    for (let i = 0; i < 21; i++) {
+    for (let i = 0; i < 92; i++) {
       const d = new Date(t); d.setDate(t.getDate() + i); const iso = U.iso(d);
       const n = freeSlotsFor(b, iso).length;
       days += `<button type="button" data-mvday="${iso}" class="${iso === mv.date ? 'on' : ''}" ${n ? '' : 'disabled'}>

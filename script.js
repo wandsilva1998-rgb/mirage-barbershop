@@ -89,7 +89,7 @@
       const free = sl.filter(s => s.st === 'free').length, wait = sl.filter(s => s.st === 'wait').length;
       if (!first && free) first = iso;
       const info = closed ? 'fechado' : free ? `${free} livres` : wait ? 'só fila' : 'lotado';
-      html += `<button class="day" style="--i:${i}" role="option" data-date="${iso}" ${closed || (!free && !wait) ? 'disabled' : ''}>
+      html += `<button class="day" style="--i:${Math.min(i, 10)}" role="option" data-date="${iso}" ${closed || (!free && !wait) ? 'disabled' : ''}>
         <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${info}</i></button>`;
     }
     $('#days').innerHTML = html;
@@ -97,6 +97,14 @@
     selectDay(state.date);
     const sel = document.querySelector('.day[aria-selected="true"]'), strip = $('#days');
     if (sel) strip.scrollLeft = sel.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2;
+    if (!strip._mo) { strip._mo = 1; strip.addEventListener('scroll', monthOnScroll, { passive: true }); }
+  }
+  // ao arrastar os dias, o mês no topo acompanha o primeiro dia visível
+  function monthOnScroll() {
+    const strip = $('#days'), x = strip.scrollLeft + 8;
+    const b = [...strip.children].find(el => el.offsetLeft + el.offsetWidth > x);
+    if (!b) return; const d = U.parse(b.dataset.date);
+    $('#monthLabel').textContent = `${U.months[d.getMonth()]} ${d.getFullYear()}`;
   }
 
   function selectDay(iso) {
@@ -109,10 +117,10 @@
     const shown = slotsFor(iso).filter(s => s.st !== 'off');
     if (!shown.length) { $('#times').innerHTML = '<p class="muted">Sem horários neste dia. Escolha outro dia.</p>'; return; }
     $('#times').innerHTML = shown.map((s, i) => {
-      if (s.st === 'free') return `<button class="time" style="--i:${i}" role="option" data-time="${s.time}">${s.time}</button>`;
-      if (s.st === 'wait') return `<button class="time wait" style="--i:${i}" role="option" data-time="${s.time}" data-wait="${s.waiting}"
+      if (s.st === 'free') return `<button class="time" style="--i:${Math.min(i, 10)}" role="option" data-time="${s.time}">${s.time}</button>`;
+      if (s.st === 'wait') return `<button class="time wait" style="--i:${Math.min(i, 10)}" role="option" data-time="${s.time}" data-wait="${s.waiting}"
         aria-label="${s.time} ocupado. Entrar na lista de espera">${s.time}<small>lista de espera</small></button>`;
-      return `<button class="time" style="--i:${i}" disabled aria-label="${s.time} indisponível">${s.time}</button>`;
+      return `<button class="time" style="--i:${Math.min(i, 10)}" disabled aria-label="${s.time} indisponível">${s.time}</button>`;
     }).join('');
   }
 
@@ -157,7 +165,7 @@
     $('#addonBox').hidden = true; state.extras = [];
     $('#svcPick').innerHTML = mainServices().map((s, i) => {
       const can = fits(s);
-      return `<button class="svc-opt" style="--i:${i}" role="radio" aria-checked="false" data-id="${U.esc(s.id)}" ${can ? '' : 'disabled'}>
+      return `<button class="svc-opt" style="--i:${Math.min(i, 10)}" role="radio" aria-checked="false" data-id="${U.esc(s.id)}" ${can ? '' : 'disabled'}>
         <i class="radio" aria-hidden="true"></i><span><b>${U.esc(s.name)}</b><small>${can ? U.esc(s.desc) + ' · ' + s.minutes + ' min' : 'Não cabe neste horário'}</small></span>
         <strong>${U.money(s.price)}</strong></button>`;
     }).join('');
