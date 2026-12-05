@@ -106,11 +106,12 @@
       <p class="err" id="regErr" role="alert"></p>
       <button class="btn btn-lg reg-submit">Registrar atendimento</button>
     </form>
-    <div class="kpis">
-      <div><span>Agendados</span><b id="kCount">0</b></div>
-      <div><span>Faturado</span><b id="kDone">R$ 0</b></div>
-      <div><span>Previsto</span><b id="kExp">R$ 0</b></div>
+    <div class="kpis day-kpis">
+      <div><span>Clientes do dia</span><b id="kCount">0</b><small id="kCountInfo"></small></div>
+      <div><span>Faturado</span><b id="kDone">R$ 0</b><small>já recebido</small></div>
+      <div><span>A receber</span><b id="kExp">R$ 0</b><small>quem ainda vem</small></div>
     </div>
+    <p class="next-up" id="nextUp" hidden></p>
     <ul class="list" id="agList"></ul>
 
     <div class="block-box">

@@ -114,9 +114,18 @@
     const list = DB.bookings().filter(b => b.date === agDate).sort((a, b) => a.time.localeCompare(b.time));
     const active = list.filter(b => b.status !== 'cancelado');
     const done = list.filter(b => b.status === 'concluido');
+    const todo = list.filter(b => b.status === 'agendado'), miss = list.filter(b => b.status === 'faltou');
     $('#kCount').textContent = active.length;
-    $('#kDone').textContent = U.money(done.reduce((s, b) => s + b.price, 0));
-    $('#kExp').textContent = U.money(active.filter(b => b.status !== 'faltou').reduce((s, b) => s + b.price, 0));
+    $('#kCountInfo').textContent = [`${done.length} ${done.length === 1 ? 'atendido' : 'atendidos'}`, `${todo.length} a atender`, miss.length ? `${miss.length} ${miss.length === 1 ? 'faltou' : 'faltaram'}` : ''].filter(Boolean).join(' · ');
+    $('#kDone').textContent = U.money(done.reduce((s, b) => s + +b.price, 0));
+    $('#kExp').textContent = U.money(todo.reduce((s, b) => s + +b.price, 0));
+    // próximo cliente (hoje: a partir de agora; outro dia: o primeiro marcado)
+    const now = new Date(), isToday = agDate === U.iso(now), nowMin = now.getHours() * 60 + now.getMinutes();
+    const nx = todo.filter(b => !isToday || U.toMin(b.time) + 15 >= nowMin)[0];
+    const nu = $('#nextUp');
+    nu.hidden = !(isToday || todo.length);
+    nu.innerHTML = nx ? `<span>${isToday ? 'Próximo' : 'Primeiro do dia'}:</span> <b>${U.esc(nx.name)}</b> às <b>${nx.time}</b> · ${U.esc(svcLabel(nx.service, nx.extras))}`
+      : isToday ? '<span>Sem mais clientes marcados para hoje.</span>' : '';
 
     $('#agList').innerHTML = list.length ? list.map(b => {
       const s = U.svc(b.service), ph = b.phone || '';
