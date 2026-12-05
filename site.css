@@ -406,10 +406,10 @@ body.cf-open{overflow:hidden}
   padding:7px 14px 7px 10px;border:1px solid rgba(214,188,142,.35);border-radius:999px;background:rgba(214,188,142,.07);margin-bottom:12px;transition:background .2s}
 .xm-tag:hover{background:rgba(214,188,142,.14)}
 .xm-tag .xm-holly{width:18px;height:18px}
-.xm-snow{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.xm-snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:25}
 .xm-snow i{position:absolute;top:-10px;width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:var(--o);
   animation:xmFall var(--d) linear var(--w) infinite}
-@keyframes xmFall{to{transform:translate(var(--x),720px)}}
+@keyframes xmFall{to{transform:translate(var(--x),calc(100vh + 20px))}}
 .xm-pop{position:fixed;inset:0;z-index:80;display:grid;place-items:end center;padding:16px 16px calc(16px + var(--safe-b));
   background:rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .25s}
 .xm-pop.on{opacity:1}

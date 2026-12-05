@@ -15,16 +15,16 @@
   document.querySelector('.hero .pill')?.insertAdjacentHTML('beforebegin',
     `<a class="xm-tag" href="#agendar" data-xm-go>${ramo}<span>Agenda de Natal aberta · garanta antes do dia 24</span></a>`);
 
-  /* Neve discreta só no hero */
+  /* Neve discreta no site todo */
   const hero = document.querySelector('.hero');
   if (hero && !reduce) {
     const box = document.createElement('div'); box.className = 'xm-snow'; box.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 26; i++) {
       const f = document.createElement('i');
-      f.style.cssText = `left:${Math.random() * 100}%;--s:${(2 + Math.random() * 3).toFixed(1)}px;--d:${(9 + Math.random() * 9).toFixed(1)}s;--w:${(-6 - Math.random() * 14).toFixed(1)}s;--x:${(Math.random() * 40 - 20).toFixed(0)}px;--o:${(.25 + Math.random() * .45).toFixed(2)}`;
+      f.style.cssText = `left:${Math.random() * 100}%;--s:${(2 + Math.random() * 3).toFixed(1)}px;--d:${(12 + Math.random() * 10).toFixed(1)}s;--w:${(-Math.random() * 22).toFixed(1)}s;--x:${(Math.random() * 40 - 20).toFixed(0)}px;--o:${(.25 + Math.random() * .45).toFixed(2)}`;
       box.appendChild(f);
     }
-    hero.prepend(box);
+    document.body.appendChild(box);
   }
 
   /* Leva para o agendamento já no 1º dia livre da semana do Natal */
