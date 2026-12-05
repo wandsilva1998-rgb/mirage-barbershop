@@ -134,7 +134,10 @@
         <div class="who"><b>${U.esc(b.name)}${b.status !== 'agendado' ? `<span class="tag ${b.status}">${STATUS[b.status]}</span>` : ''}${b.from_waitlist ? '<span class="tag fila">Veio da fila</span>' : ''}${b.origin === 'balcao' ? '<span class="tag orig">Na hora</span>' : b.origin === 'manual' ? '<span class="tag orig">Encaixe</span>' : ''}</b>
           <small>${U.esc(svcLabel(b.service, b.extras))}${b.pay_method ? ' · ' + ({ pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão' }[b.pay_method] || '') : ''}${ph ? ` · <a href="${waLink(b)}" target="_blank" rel="noopener">${b.from_waitlist && b.status === 'agendado' ? 'Avisar que a vaga é dele' : 'WhatsApp'}</a>` : ''}</small></div>
         <span class="p">${b.courtesy ? `<span class="tag gold">${U.esc(planOfBooking(b))}</span><small class="cort">${U.money(b.price)} cortesia</small>` : b.plan ? '<span class="tag plano">Plano</span>' : U.money(b.price)}</span>
-        <div class="ops">${b.status === 'agendado'
+        <div class="ops">${payPick === b.id ? `<div class="pay-pick"><span>Como ${U.esc(b.name.split(' ')[0])} pagou${+b.price > 0 && b.plan ? ' (adicionais)' : ''}? <b>${U.money(b.price)}</b></span>
+              <div class="pp-btns"><button class="ok" data-pay="pix" data-id="${b.id}">Pix</button><button class="ok" data-pay="dinheiro" data-id="${b.id}">Dinheiro</button><button class="ok" data-pay="cartao" data-id="${b.id}">Cartão</button></div>
+              <button class="pp-cancel" data-paycancel2>Voltar</button></div>`
+          : b.status === 'agendado'
           ? `<button class="ok" data-act="concluido" data-id="${b.id}">Concluir</button>
              <button data-act="faltou" data-id="${b.id}">Faltou</button>
              <button data-act="cancelado" data-id="${b.id}">Cancelar</button>
@@ -144,7 +147,41 @@
         ${mv.id === b.id ? movePanel(b) : ''}
       </li>`;
     }).join('') : '<li class="empty">Nenhum agendamento neste dia.</li>';
-    renderWait(); renderBlocks(); if (!rf.hidden) fillReg();
+    renderWait(); renderBlocks(); renderReminders(); if (!rf.hidden) fillReg();
+  }
+
+  let payPick = null;
+
+  /* ---------- Lembretes da véspera ---------- */
+  function remindLinkBk(b) {
+    const d = U.parse(b.date), dd = `${U.wdLong[d.getDay()]}, ${U.pad(d.getDate())}/${U.pad(d.getMonth() + 1)}`;
+    const msg = `Olá, ${b.name.split(' ')[0]}! Passando para lembrar do seu horário amanhã na Mirage Barbershop.\n`
+      + `${dd} às ${b.time}\n${svcLabel(b.service, b.extras)}\nRua José Alcides de Lima, 3336 - Capão Raso\n\n`
+      + 'Se precisar desmarcar ou remarcar, é só responder aqui.';
+    return `https://wa.me/55${b.phone}?text=${encodeURIComponent(msg)}`;
+  }
+  let remOpen = false;
+  function renderReminders() {
+    let box = $('#remBox');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'remBox'; box.className = 'rem';
+      $('#nextUp').after(box);
+      box.addEventListener('click', e => {
+        if (e.target.closest('[data-remtoggle]')) { remOpen = !remOpen; return renderReminders(); }
+        const r = e.target.closest('[data-remind]');
+        if (r && !r.classList.contains('sent')) DB.markReminded(r.dataset.remind).then(renderReminders).catch(() => {});
+      });
+    }
+    const t = new Date(); t.setDate(t.getDate() + 1); const tom = U.iso(t);
+    const list = DB.bookings().filter(b => b.date === tom && b.status === 'agendado' && b.phone).sort((a, b) => a.time.localeCompare(b.time));
+    if (agDate !== U.iso(new Date()) || !list.length) { box.innerHTML = ''; box.hidden = true; return; }
+    box.hidden = false;
+    const pend = list.filter(b => !b.reminder_sent).length;
+    box.innerHTML = `<button class="rem-head" data-remtoggle aria-expanded="${remOpen}">
+        <span><b>Lembretes de amanhã</b><small>${pend ? `${pend} de ${list.length} ainda não ${pend === 1 ? 'enviado' : 'enviados'}` : (list.length === 1 ? 'Lembrete enviado' : `Todos os ${list.length} enviados`)}</small></span>
+        <i class="${pend ? 'dot' : 'okdot'}">${pend || '✓'}</i></button>
+      ${remOpen ? `<ul class="rem-list">${list.map(b => `<li><div><b>${b.time} · ${U.esc(b.name)}</b><small>${U.esc(svcLabel(b.service, b.extras))}</small></div>
+        <a class="cf-send ${b.reminder_sent ? 'sent' : ''}" data-remind="${b.id}" href="${remindLinkBk(b)}" target="_blank" rel="noopener">${b.reminder_sent ? '✓ Enviado' : 'Enviar lembrete'}</a></li>`).join('')}</ul>` : ''}`;
   }
 
   /* ---------- Mudar horário ---------- */
@@ -302,7 +339,14 @@
   });
 
   $('#agList').addEventListener('click', e => {
+    if (e.target.closest('[data-paycancel2]')) { payPick = null; return renderAgenda(); }
+    const pm = e.target.closest('[data-pay]');
+    if (pm) { payPick = null; return act(() => DB.setStatus(pm.dataset.id, 'concluido', pm.dataset.pay)); }
     const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'concluido') {
+      const it = DB.bookings().find(x => x.id === b.dataset.id);
+      if (it && +it.price > 0 && !it.courtesy) { payPick = it.id; return renderAgenda(); } // pergunta a forma de pagamento
+    }
     const fila = b.dataset.act === 'cancelado' && DB.waitlist().some(w => {
       const it = DB.bookings().find(x => x.id === b.dataset.id); return it && w.date === it.date && w.time === it.time; });
     act(async () => { await DB.setStatus(b.dataset.id, b.dataset.act); if (fila) toast('Horário cancelado. O 1º da lista de espera assumiu a vaga. Avise-o pelo WhatsApp.'); });
@@ -465,6 +509,18 @@
       return `<div class="or-row"><div class="or-top"><span>${t}</span><b>${l.length} · ${U.money(v)}</b></div>
         <div class="or-bar"><i class="or-${k}" style="width:${services.length ? pct : 0}%"></i></div></div>`;
     }).join('') + (services.length ? '' : '<p class="muted" style="font-size:13px">Sem atendimentos concluídos no período.</p>');
+
+    /* Por forma de pagamento (atendimentos pagos + mensalidades) */
+    let pb = $('#payBox');
+    if (!pb) { pb = document.createElement('div'); pb.id = 'payBox'; pb.className = 'origem'; ob.after(pb); }
+    const M = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', '': 'Não informado' }, sum = { pix: 0, dinheiro: 0, cartao: 0, '': 0 };
+    services.filter(x => !x.courtesy && +x.price > 0).forEach(x => sum[x.pay_method || ''] += +x.price);
+    DB.pays().filter(x => inR(x.date)).forEach(x => sum[x.method] = (sum[x.method] || 0) + x.amount);
+    const totPay = Object.values(sum).reduce((a, b) => a + b, 0) || 1;
+    pb.innerHTML = '<h2 class="sub">Por forma de pagamento</h2>' + Object.keys(M).filter(k => k || sum['']).map(k =>
+      `<div class="or-row"><div class="or-top"><span>${M[k]}</span><b>${U.money(sum[k])}</b></div>
+        <div class="or-bar"><i class="pm-${k || 'na'}" style="width:${Math.round(sum[k] / totPay * 100)}%"></i></div></div>`).join('')
+      + (sum[''] ? '<p class="muted" style="font-size:12.5px">"Não informado": concluídos antes de existir esta opção.</p>' : '');
 
     /* Gráfico de ganhos por dia (semana/mês) */
     if (period === 'day') $('#chart').innerHTML = '';

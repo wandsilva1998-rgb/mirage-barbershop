@@ -314,3 +314,22 @@ body.admin select{max-width:100%;text-overflow:ellipsis}
 .next-up{margin:-8px 0 14px;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid rgba(33,30,25,.07);font-size:13.5px}
 .next-up span{color:var(--muted)}
 .next-up b{font-weight:600}
+/* Forma de pagamento ao concluir */
+.pay-pick{display:grid;gap:8px;width:100%;background:var(--ivory);border-radius:12px;padding:10px 12px}
+.pay-pick>span{font-size:13.5px}.pay-pick b{font-weight:700}
+.pp-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.appt .ops .pp-btns button{min-height:44px;font-size:14px;border-radius:10px}
+.appt .ops .pp-cancel{justify-self:start;border:0;background:none;color:var(--muted);text-decoration:underline;padding:4px 0}
+.pm-pix{background:#2E9E8F}.pm-dinheiro{background:#5E8A57}.pm-cartao{background:var(--bronze)}.pm-na{background:#B7AE9F}
+/* Lembretes da véspera */
+.rem{margin:-6px 0 14px}
+.rem-head{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:12px 14px;border-radius:14px;background:#fff;border:1px solid #CDE7D6;min-height:56px}
+.rem-head b{display:block;font-size:14.5px;font-weight:600}
+.rem-head small{display:block;font-size:12.5px;color:var(--muted)}
+.rem-head i{font-style:normal;min-width:28px;height:28px;padding:0 8px;border-radius:999px;display:grid;place-items:center;font-size:13px;font-weight:700}
+.rem-head .dot{background:#25D366;color:#fff}.rem-head .okdot{background:#E8F5EC;color:#1E8E49}
+.rem-list{list-style:none;display:grid;gap:6px;margin-top:6px}
+.rem-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid rgba(33,30,25,.07);border-radius:12px;padding:10px 12px}
+.rem-list b{display:block;font-size:14px;font-weight:600}.rem-list small{font-size:12.5px;color:var(--muted)}
+.rem-list .cf-send{display:inline-flex;align-items:center;min-height:38px;font-size:12.5px;padding:0 12px;border-radius:10px;border:1px solid #25D366;color:#1E8E49;background:#EFFAF3;text-decoration:none;font-weight:600;white-space:nowrap}
+.rem-list .cf-send.sent{border-color:var(--line);color:var(--muted);background:var(--bg);font-weight:500}

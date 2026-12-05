@@ -112,9 +112,10 @@ const DB = {
     const row = ok(await sb.from('bookings').insert(b).select().single());
     cache.bookings.push({ ...row, price: +row.price });
   },
-  async setStatus(id, status) {
-    need(); ok(await sb.from('bookings').update({ status }).eq('id', id));
-    const it = cache.bookings.find(x => x.id === id); if (it) it.status = status;
+  async setStatus(id, status, method) {
+    const patch = { status, pay_method: status === 'concluido' ? (method || null) : null };
+    need(); ok(await sb.from('bookings').update(patch).eq('id', id));
+    const it = cache.bookings.find(x => x.id === id); if (it) Object.assign(it, patch);
     if (status === 'cancelado' || it?.courtesy) await this.loadAdmin(); // fila / custo da cortesia
   },
   async addSub(sub) {
@@ -130,6 +131,11 @@ const DB = {
     need();
     ok(await sb.rpc('register_payment', { p_sub: id, p_method: method, p_amount: amount, p_date: date }));
     await this.loadAdmin();
+  },
+  async markReminded(id) {
+    need(); const when = new Date().toISOString();
+    ok(await sb.from('bookings').update({ reminder_sent: when }).eq('id', id));
+    const it = cache.bookings.find(x => x.id === id); if (it) it.reminder_sent = when;
   },
   async markConfirmed(id) {
     need(); const when = new Date().toISOString();
