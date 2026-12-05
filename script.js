@@ -59,7 +59,7 @@
 
   /* ---------- Horários: livre, fila ou indisponível ---------- */
   function slotsFor(iso) {
-    const h = CONFIG.hours[U.parse(iso).getDay()];
+    const h = hoursOn(iso);
     if (!h) return [];
     const busy = busyRanges(iso), now = new Date();
     const isToday = iso === U.iso(now), nowMin = now.getHours()*60 + now.getMinutes();
@@ -84,7 +84,7 @@
     let html = '', first = null;
     for (let i = 0; i < CONFIG.daysAhead; i++) {
       const d = new Date(t); d.setDate(t.getDate() + i);
-      const iso = U.iso(d), closed = !CONFIG.hours[d.getDay()];
+      const iso = U.iso(d), closed = !hoursOn(iso);
       const sl = closed ? [] : slotsFor(iso);
       const free = sl.filter(s => s.st === 'free').length, wait = sl.filter(s => s.st === 'wait').length;
       if (!first && free) first = iso;
@@ -150,7 +150,7 @@
   /* ---------- Serviço ---------- */
   function fits(svc) {
     const start = U.toMin(state.time), end = start + svc.minutes;
-    const close = U.toMin(CONFIG.hours[U.parse(state.date).getDay()][1]);
+    const close = U.toMin(hoursOn(state.date)[1]);
     let ranges = busyRanges(state.date);
     if (state.wait) { // ignora o agendamento que pode ser desmarcado
       const bk = DB.bookings().find(b => b.date === state.date && b.time === state.time && b.status !== 'cancelado');

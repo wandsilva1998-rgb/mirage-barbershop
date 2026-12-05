@@ -147,7 +147,7 @@
   /* Remarcar: mesma lógica de horários livres do site */
   function rangeDates() { const t = new Date(); t.setHours(0,0,0,0); const e = new Date(t); e.setDate(t.getDate() + CONFIG.daysAhead - 1); return [U.iso(t), U.iso(e)]; }
   function freeFor(iso) {
-    const h = CONFIG.hours[U.parse(iso).getDay()]; if (!h) return [];
+    const h = hoursOn(iso); if (!h) return [];
     const dur = U.svc(bk.service)?.minutes || 60, close = U.toMin(h[1]);
     const mine = [U.toMin(bk.time), U.toMin(bk.time) + dur];
     const busy = busyRanges(iso).filter(([s, e]) => !(iso === bk.date && s === mine[0] && e === mine[1]));
@@ -166,7 +166,7 @@
       const d = new Date(t); d.setDate(t.getDate() + i); const iso = U.iso(d), n = freeFor(iso).length;
       if (!pick.date && n) pick.date = iso;
       html += `<button class="day" data-date="${iso}" aria-selected="${iso === pick.date}" ${n ? '' : 'disabled'}>
-        <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${n ? n + ' livres' : CONFIG.hours[d.getDay()] ? 'lotado' : 'fechado'}</i></button>`;
+        <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${n ? n + ' livres' : hoursOn(U.iso(d)) ? 'lotado' : 'fechado'}</i></button>`;
     }
     $('#days').innerHTML = html; renderTimes();
   }

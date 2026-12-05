@@ -22,8 +22,18 @@ const CONFIG = {
   // 0=Dom ... 6=Sáb. null = fechado
   hours: { 0: null, 1: null, 2: ['10:00','19:00'], 3: ['10:00','19:00'], 4: ['10:00','19:00'], 5: ['10:00','19:00'], 6: ['10:00','19:00'] },
   slotMinutes: 30, // horários de 30 em 30 min (cada serviço continua durando o tempo cadastrado)
-  daysAhead: 92
+  daysAhead: 92,
+  // dias com horário diferente do normal (null = fechado)
+  special: {
+    '2026-12-24': ['10:00','16:00'], '2026-12-25': null,
+    '2026-12-31': ['10:00','16:00'], '2027-01-01': null
+  }
 };
+// horário de funcionamento de um dia ('AAAA-MM-DD'), já com feriados
+function hoursOn(iso) {
+  if (CONFIG.special && iso in CONFIG.special) return CONFIG.special[iso];
+  return CONFIG.hours[U.parse(iso).getDay()];
+}
 
 /* ---------- Utilidades ---------- */
 const U = {

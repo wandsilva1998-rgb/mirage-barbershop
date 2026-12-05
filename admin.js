@@ -189,7 +189,7 @@
   const sv = { id: null, service: null, extras: [] };
   function svcFits(b, svcId) {
     const dur = U.svc(svcId)?.minutes || CONFIG.slotMinutes, s0 = U.toMin(b.time), s1 = s0 + dur;
-    const h = CONFIG.hours[U.parse(b.date).getDay()];
+    const h = hoursOn(b.date);
     if (h && s1 > U.toMin(h[1])) return false;
     return !DB.bookings().some(x => x.date === b.date && x.status !== 'cancelado' && x.id !== b.id
       && s0 < U.toMin(x.time) + (U.svc(x.service)?.minutes || CONFIG.slotMinutes) && s1 > U.toMin(x.time))
@@ -244,7 +244,7 @@
   /* ---------- Mudar horário ---------- */
   const mv = { id: null, date: null, time: null, done: null };
   function freeSlotsFor(b, iso) {
-    const h = CONFIG.hours[U.parse(iso).getDay()]; if (!h) return [];
+    const h = hoursOn(iso); if (!h) return [];
     const dur = U.svc(b.service)?.minutes || CONFIG.slotMinutes, close = U.toMin(h[1]);
     const now = new Date(), isToday = iso === U.iso(now), nowMin = now.getHours() * 60 + now.getMinutes();
     const ranges = DB.bookings().filter(x => x.date === iso && x.status !== 'cancelado' && x.id !== b.id)
@@ -264,7 +264,7 @@
       const d = new Date(t); d.setDate(t.getDate() + i); const iso = U.iso(d);
       const n = freeSlotsFor(b, iso).length;
       days += `<button type="button" data-mvday="${iso}" class="${iso === mv.date ? 'on' : ''}" ${n ? '' : 'disabled'}>
-        <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${n ? n + ' livres' : CONFIG.hours[d.getDay()] ? 'lotado' : 'fechado'}</i></button>`;
+        <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${n ? n + ' livres' : hoursOn(U.iso(d)) ? 'lotado' : 'fechado'}</i></button>`;
     }
     const slots = mv.date ? freeSlotsFor(b, mv.date) : [];
     const svc = U.svc(b.service);
@@ -364,7 +364,7 @@
 
   /* Bloqueio de horários */
   function daySlots() {
-    const h = CONFIG.hours[U.parse(agDate).getDay()]; if (!h) return [];
+    const h = hoursOn(agDate); if (!h) return [];
     const out = []; for (let m = U.toMin(h[0]); m < U.toMin(h[1]); m += CONFIG.slotMinutes) out.push(m); return out;
   }
   function bookedAt(m) {
@@ -416,7 +416,7 @@
   /* =================== ATENDER AGORA / ENCAIXE =================== */
   const reg = { mode: 'now', plan: null, method: 'pix', seq: 0 };
   const rf = $('#regForm');
-  function dayHours(iso) { return CONFIG.hours[U.parse(iso).getDay()] || ['08:00', '20:00']; }
+  function dayHours(iso) { return hoursOn(iso) || ['08:00', '20:00']; }
   function regDate() { return reg.mode === 'now' ? U.iso(new Date()) : (rf.rdate.value || agDate); }
   function nowSlot() { const d = new Date(); return U.toTime(Math.floor((d.getHours() * 60 + d.getMinutes()) / 30) * 30); }
 
