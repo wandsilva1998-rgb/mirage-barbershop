@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu horário | Mirage Barbershop</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#080808">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<style>
+  .mh{min-height:100svh;padding:28px 0 48px}
+  .mh .brand{justify-content:center;margin-bottom:22px}
+  .mh h1{font-size:clamp(26px,7vw,34px);text-align:center;margin-bottom:6px}
+  .mh .sub{color:var(--muted);text-align:center;margin-bottom:22px;font-size:15px}
+  .mh-actions{display:grid;gap:10px;margin-top:6px}
+  .mh-actions .btn,.mh-actions .btn-ghost{width:100%;min-height:54px}
+  .btn-danger{background:transparent;border:1px solid rgba(248,113,113,.5);color:#FCA5A5}
+  .btn-danger:hover{background:rgba(248,113,113,.1)}
+  .rule{font-size:13px;color:var(--dim);text-align:center;margin-top:14px}
+  .state{text-align:center;padding:10px 0}
+  .state .check{margin-bottom:14px}
+  .state h2{font-size:22px;margin-bottom:8px}
+  .state p{color:var(--muted);margin-bottom:18px}
+  .mv-pick{margin-top:6px}
+  .mv-pick .label{text-align:left;margin:16px 0 10px}
+  .wa-help{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;font-size:14px;color:var(--muted)}
+  .wa-help a{color:#25D366;font-weight:600}
+</style>
+</head>
+<body>
+<main class="mh">
+  <div class="wrap narrow">
+    <a href="index.html" class="brand" aria-label="Mirage Barbershop"><img src="mono-light.webp" alt="" width="28" height="31"><span>MIRAGE</span></a>
+    <h1>Meu horário</h1>
+    <p class="sub" id="sub">Carregando…</p>
+
+    <div class="panel" id="box" hidden>
+      <!-- detalhes -->
+      <div id="view">
+        <div class="picked"><span id="whenTxt"></span><b id="timeTxt"></b></div>
+        <div class="summary" id="sumTxt"></div>
+        <div class="mh-actions" id="acts">
+          <button class="btn" id="btnMove">Remarcar para outro horário</button>
+          <button class="btn-danger btn-ghost" id="btnCancel">Desmarcar horário</button>
+        </div>
+        <p class="rule">Você pode desmarcar ou remarcar até <b>2 horas antes</b> do horário.</p>
+        <p class="err" id="err" role="alert"></p>
+      </div>
+
+      <!-- remarcar -->
+      <div id="moveView" hidden>
+        <div class="step-head"><span>↺</span><div><b>Escolha o novo horário</b><small>O horário atual é liberado automaticamente</small></div></div>
+        <div class="mv-pick">
+          <p class="label" id="monthLabel"></p>
+          <div class="days" id="days"></div>
+          <div class="times" id="times"></div>
+        </div>
+        <p class="err" id="err2" role="alert"></p>
+        <div class="actions">
+          <button class="btn-ghost" id="mvBack">Voltar</button>
+          <button class="btn" id="mvOk" disabled>Confirmar</button>
+        </div>
+      </div>
+
+      <!-- resultado -->
+      <div class="state" id="done" hidden>
+        <div class="check" id="doneIcon"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <h2 id="doneTitle"></h2>
+        <p id="doneText"></p>
+        <a class="btn" href="index.html#agendar" id="doneBtn">Agendar novo horário</a>
+      </div>
+    </div>
+
+    <p class="wa-help">Dúvidas? <a href="https://wa.me/5541995155410" target="_blank" rel="noopener">WhatsApp (41) 99515-5410</a></p>
+  </div>
+</main>
+
+<!-- Confirmação de desmarcar -->
+<div class="confirm" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+  <div class="cf-card">
+    <h3 id="cfTitle">Desmarcar este horário?</h3>
+    <p id="cfText"></p>
+    <div class="cf-actions">
+      <button type="button" class="btn-ghost" id="cfNo">Manter</button>
+      <button type="button" class="btn btn-danger-solid" id="cfYes">Sim, desmarcar</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="data.js"></script>
+<script>
+{
+  const $ = s => document.querySelector(s);
+  const token = decodeURIComponent((location.hash || '').slice(1));
+  let bk = null, pick = { date: null, time: null };
+
+  const show = v => { $('#view').hidden = v !== 'view'; $('#moveView').hidden = v !== 'move'; $('#done').hidden = v !== 'done'; };
+  const fmtWhen = b => `${U.longDate(b.date)}`;
+  const startOf = b => { const d = U.parse(b.date); const [h, m] = b.time.split(':').map(Number); d.setHours(h, m, 0, 0); return d; };
+  const canChange = b => b.status === 'agendado' && startOf(b) - Date.now() >= 2 * 3600e3;
+
+  function finish(title, text, ok) {
+    $('#doneTitle').textContent = title; $('#doneText').textContent = text;
+    $('#doneIcon').className = ok ? 'check' : 'check wait'; show('done');
+  }
+
+  async function load() {
+    if (!token) { $('#sub').textContent = 'Link inválido.'; return; }
+    try { await DB.loadServices(); bk = await DB.getMy(token); }
+    catch (e) { $('#sub').textContent = errMsg(e); return; }
+    if (!bk) { $('#sub').textContent = 'Não encontramos este horário. Confira o link ou fale com a barbearia.'; return; }
+    $('#box').hidden = false;
+    $('#sub').textContent = `Olá, ${bk.name.split(' ')[0]}! Aqui está o seu agendamento.`;
+    $('#whenTxt').textContent = fmtWhen(bk); $('#timeTxt').textContent = bk.time;
+    $('#sumTxt').innerHTML = `<div><span>Serviço</span><b>${U.esc(svcLabel(bk.service, bk.extras))}</b></div>
+      <div><span>Situação</span><b>${{ agendado: 'Confirmado', concluido: 'Atendido', cancelado: 'Desmarcado', faltou: 'Não compareceu' }[bk.status] || bk.status}</b></div>`;
+    if (bk.status === 'cancelado') return finish('Este horário foi desmarcado', 'Quer marcar um novo? É rapidinho.', false);
+    if (bk.status !== 'agendado') { $('#acts').hidden = true; return; }
+    if (!canChange(bk)) {
+      $('#acts').hidden = true;
+      $('#err').textContent = 'Faltam menos de 2 horas para o seu horário. Para desmarcar ou remarcar, fale com a barbearia pelo WhatsApp.';
+    }
+    show('view');
+  }
+
+  /* Desmarcar */
+  const cf = $('#confirm');
+  $('#btnCancel').addEventListener('click', () => {
+    $('#cfText').textContent = `${fmtWhen(bk)} às ${bk.time} · ${svcLabel(bk.service, bk.extras)}`;
+    cf.hidden = false; requestAnimationFrame(() => cf.classList.add('on'));
+  });
+  const closeCf = () => { cf.classList.remove('on'); setTimeout(() => cf.hidden = true, 200); };
+  $('#cfNo').addEventListener('click', closeCf);
+  cf.addEventListener('click', e => { if (e.target === cf) closeCf(); });
+  $('#cfYes').addEventListener('click', async () => {
+    const b = $('#cfYes'); b.disabled = true; b.textContent = 'Desmarcando…';
+    try { await DB.cancelMy(token); closeCf(); finish('Horário desmarcado', 'Obrigado por avisar! Assim outro cliente pode usar este horário.', true); }
+    catch (e) { closeCf(); $('#err').textContent = errMsg(e); }
+    finally { b.disabled = false; b.textContent = 'Sim, desmarcar'; }
+  });
+
+  /* Remarcar: mesma lógica de horários livres do site */
+  function rangeDates() { const t = new Date(); t.setHours(0,0,0,0); const e = new Date(t); e.setDate(t.getDate() + CONFIG.daysAhead - 1); return [U.iso(t), U.iso(e)]; }
+  function freeFor(iso) {
+    const h = CONFIG.hours[U.parse(iso).getDay()]; if (!h) return [];
+    const dur = U.svc(bk.service)?.minutes || 60, close = U.toMin(h[1]);
+    const mine = [U.toMin(bk.time), U.toMin(bk.time) + dur];
+    const busy = busyRanges(iso).filter(([s, e]) => !(iso === bk.date && s === mine[0] && e === mine[1]));
+    const now = new Date(), isToday = iso === U.iso(now), nowMin = now.getHours() * 60 + now.getMinutes();
+    const out = [];
+    for (let m = U.toMin(h[0]); m + dur <= close; m += CONFIG.slotMinutes) {
+      if (isToday && m <= nowMin + 120) continue;
+      if (iso === bk.date && m === mine[0]) continue;
+      if (!busy.some(([s, e]) => m < e && m + dur > s)) out.push(U.toTime(m));
+    }
+    return out;
+  }
+  function renderDays() {
+    const t = new Date(); t.setHours(0,0,0,0); let html = '';
+    for (let i = 0; i < CONFIG.daysAhead; i++) {
+      const d = new Date(t); d.setDate(t.getDate() + i); const iso = U.iso(d), n = freeFor(iso).length;
+      if (!pick.date && n) pick.date = iso;
+      html += `<button class="day" data-date="${iso}" aria-selected="${iso === pick.date}" ${n ? '' : 'disabled'}>
+        <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${n ? n + ' livres' : CONFIG.hours[d.getDay()] ? 'lotado' : 'fechado'}</i></button>`;
+    }
+    $('#days').innerHTML = html; renderTimes();
+  }
+  function renderTimes() {
+    if (!pick.date) { $('#times').innerHTML = '<p class="muted">Sem horários nos próximos dias.</p>'; return; }
+    const d = U.parse(pick.date); $('#monthLabel').textContent = `${U.months[d.getMonth()]} ${d.getFullYear()}`;
+    const sl = freeFor(pick.date);
+    $('#times').innerHTML = sl.map(t => `<button class="time ${t === pick.time ? 'pick' : ''}" data-time="${t}">${t}</button>`).join('');
+    $('#mvOk').disabled = !pick.time;
+    $('#mvOk').textContent = pick.time ? `Confirmar ${U.wd[d.getDay()]} ${U.pad(d.getDate())}/${U.pad(d.getMonth() + 1)} às ${pick.time}` : 'Escolha o horário';
+  }
+  $('#btnMove').addEventListener('click', async () => {
+    try { await DB.loadPublic(...rangeDates()); } catch (e) { $('#err').textContent = errMsg(e); return; }
+    pick = { date: null, time: null }; renderDays(); show('move');
+  });
+  $('#days').addEventListener('click', e => { const b = e.target.closest('.day:not([disabled])'); if (!b) return; pick = { date: b.dataset.date, time: null };
+    document.querySelectorAll('#days .day').forEach(x => x.setAttribute('aria-selected', x === b)); renderTimes(); });
+  $('#times').addEventListener('click', e => { const b = e.target.closest('.time'); if (!b) return; pick.time = b.dataset.time; renderTimes(); });
+  $('#mvBack').addEventListener('click', () => { $('#err2').textContent = ''; show('view'); });
+  $('#mvOk').addEventListener('click', async () => {
+    const b = $('#mvOk'); b.disabled = true;
+    try {
+      await DB.moveMy(token, pick.date, pick.time);
+      const d = U.parse(pick.date);
+      finish('Horário remarcado', `Novo horário: ${U.longDate(pick.date)} às ${pick.time}. Te esperamos!`, true);
+      $('#doneBtn').hidden = true;
+    } catch (e) { $('#err2').textContent = errMsg(e); if (/OCUPADO/.test(String(e?.message))) { await DB.loadPublic(...rangeDates()); pick.time = null; renderDays(); } }
+    finally { b.disabled = false; }
+  });
+
+  load();
+  addEventListener('hashchange', () => location.reload());
+}
+</script>
+</body>
+</html>

@@ -260,11 +260,12 @@
         const pos = await DB.joinWaitlist(payload);
         $('#doneIcon').className = 'check wait';
         $('#doneTitle').textContent = 'Você entrou na lista de espera';
-        $('#doneWait').innerHTML = waitAlert(pos, true);
+        $('#doneWait').innerHTML = waitAlert(pos, true); if ($('#myLink')) $('#myLink').hidden = true;
         $('#doneText').textContent = 'Fique de olho no seu WhatsApp. Se a vaga for sua, a barbearia te avisa.';
         $('#waCancel').hidden = true;
       } else {
-        await DB.createBooking(payload);
+        const token = await DB.createBooking(payload);
+        const ml = $('#myLink'); if (ml) { ml.href = `meu-horario.html#${token}`; ml.hidden = !token; }
         $('#doneIcon').className = 'check';
         $('#doneTitle').textContent = 'Horário reservado';
         $('#doneWait').innerHTML = '';

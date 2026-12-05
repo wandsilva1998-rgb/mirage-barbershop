@@ -84,6 +84,10 @@ const DB = {
     const r = await sb.rpc('check_plan', { p_phone: phone });
     return r.error || !r.data?.length ? null : r.data[0];
   },
+  /* Cliente gerencia o próprio horário pelo link (código secreto) */
+  async getMy(token) { need(); const r = ok(await sb.rpc('get_my_booking', { p_token: token })); return r?.[0] || null; },
+  async cancelMy(token) { need(); return ok(await sb.rpc('cancel_my_booking', { p_token: token })); },
+  async moveMy(token, date, time) { need(); return ok(await sb.rpc('reschedule_my_booking', { p_token: token, p_date: date, p_time: time })); },
   async joinWaitlist(b) {
     need();
     return ok(await sb.rpc('join_waitlist', { p_date: b.date, p_time: b.time, p_service: b.service, p_name: b.name, p_phone: b.phone }));
@@ -224,6 +228,8 @@ function errMsg(e) {
   if (m.includes('HORARIO_OCUPADO')) return 'Esse horário acabou de ser ocupado. Escolha outro.';
   if (m.includes('DATA_INVALIDA')) return 'Data inválida.';
   if (m.includes('ADICIONAL_SO_COM_CABELO')) return 'Pezinho e sobrancelha só podem ser adicionados a um serviço de cabelo.';
+  if (m.includes('PRAZO_ENCERRADO')) return 'Faltam menos de 2 horas para o seu horário. Para desmarcar ou remarcar, fale com a barbearia pelo WhatsApp.';
+  if (m.includes('LINK_INVALIDO')) return 'Link inválido ou horário não encontrado.';
   if (m.includes('SO_AGENDADOS')) return 'Só é possível mudar horários de agendamentos ainda não atendidos.';
   if (m.includes('PLANO_LIMITE')) return 'Mensalistas podem ter 1 horário marcado por vez. Após o atendimento você já pode marcar o próximo.';
   if (/duplicate key.*phone|subscribers_phone_key/.test(m)) return 'Esse WhatsApp já está cadastrado como mensalista.';
