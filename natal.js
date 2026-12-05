@@ -27,6 +27,13 @@
     document.body.appendChild(box);
   }
 
+  /* Chapéu de Papai Noel na semana natalina (21 a 24/12) */
+  const marcaDias = () => document.querySelectorAll('.day[data-date]').forEach(b => {
+    const d = b.dataset.date; b.classList.toggle('xm-hat', d >= '2026-12-21' && d <= '2026-12-24');
+  });
+  const dias = document.querySelector('#days');
+  if (dias) { new MutationObserver(marcaDias).observe(dias, { childList: true }); marcaDias(); }
+
   /* Leva para o agendamento já no 1º dia livre da semana do Natal */
   function irAgendar(e) {
     e?.preventDefault(); fechar();

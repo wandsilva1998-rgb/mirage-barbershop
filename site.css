@@ -429,3 +429,7 @@ body.cf-open{overflow:hidden}
 .xm-x:hover,.xm-no:hover{color:var(--ink)}
 @media (min-width:640px){.xm-pop{place-items:center}}
 @media (prefers-reduced-motion:reduce){.xm-card,.xm-pop{transition:none}}
+html.natal #days{padding-top:14px}
+.day.xm-hat{position:relative;overflow:visible}
+.day.xm-hat::before{content:"";position:absolute;top:-13px;right:-6px;width:30px;height:26px;transform:rotate(14deg);pointer-events:none;z-index:2;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 26'%3E%3Cpath d='M4 19C6 10 12 3 19 4c4 1 6 4 6 9l-3 1c0-3-1-5-3-5-4 0-7 5-8 10z' fill='%23C0392B'/%3E%3Cpath d='M19 4c4 1 6 4 6 9l-3 1c0-3-1-5-3-5z' fill='%23A12E22'/%3E%3Crect x='2' y='18' width='17' height='5' rx='2.5' fill='%23F5F5F5'/%3E%3Ccircle cx='24' cy='15.5' r='3.2' fill='%23F5F5F5'/%3E%3C/svg%3E") no-repeat center/contain}
