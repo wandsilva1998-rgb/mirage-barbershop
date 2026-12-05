@@ -3,7 +3,21 @@
 (() => {
   const NATAL = { ativo: true, fim: '2026-12-26', semana: ['2026-12-19', '2026-12-24'] };
   const hoje = new Date(), iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  if (!NATAL.ativo || iso(hoje) >= NATAL.fim) return;
+  if (!NATAL.ativo) return;
+
+  /* Marcas nos dias da agenda: gorro de Noel (22-24/12) e taça de champanhe (29-31/12).
+     Funcionam até 01/01, mesmo depois que a decoração de Natal sai. */
+  if (iso(hoje) <= '2027-01-01') {
+    document.documentElement.classList.add('xm-marks');
+    const marcaDias = () => document.querySelectorAll('.day[data-date]').forEach(b => {
+      const d = b.dataset.date;
+      b.classList.toggle('xm-hat', d >= '2026-12-22' && d <= '2026-12-24');
+      b.classList.toggle('xm-ny', d >= '2026-12-29' && d <= '2026-12-31');
+    });
+    const dias = document.querySelector('#days');
+    if (dias) { new MutationObserver(marcaDias).observe(dias, { childList: true }); marcaDias(); }
+  }
+  if (iso(hoje) >= NATAL.fim) return;
   document.documentElement.classList.add('natal');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -26,13 +40,6 @@
     }
     document.body.appendChild(box);
   }
-
-  /* Chapéu de Papai Noel na semana natalina (22 a 24/12) */
-  const marcaDias = () => document.querySelectorAll('.day[data-date]').forEach(b => {
-    const d = b.dataset.date; b.classList.toggle('xm-hat', d >= '2026-12-22' && d <= '2026-12-24');
-  });
-  const dias = document.querySelector('#days');
-  if (dias) { new MutationObserver(marcaDias).observe(dias, { childList: true }); marcaDias(); }
 
   /* Leva para o agendamento já no 1º dia livre da semana do Natal */
   function irAgendar(e) {
