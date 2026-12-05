@@ -1,0 +1,21 @@
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: "17 13 */3 * *"   # a cada 3 dias, por volta das 10h17
+  workflow_dispatch: {}        # permite rodar manualmente
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar o banco
+        env:
+          SUPABASE_URL: https://uqjypjgtjasznfppjwyv.supabase.co
+          SUPABASE_KEY: sb_publishable_fWfEMy4aI1NnV85_fWqQUg_Tal3ZJvS
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "$SUPABASE_URL/rest/v1/services?select=id&limit=1" \
+            -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY")
+          echo "Status: $code"
+          test "$code" = "200"
