@@ -75,7 +75,7 @@
         <p class="xm-eyebrow">Natal na Mirage</p>
         <h2 id="xmT">Seu corte de Natal já está marcado?</h2>
         <p>A semana antes do dia 24 é a mais disputada do ano. Escolha seu horário agora e chegue às festas no capricho.</p>
-        <ul class="xm-days"><li><b>24/12</b> aberto até 16h</li><li><b>25/12</b> fechado</li><li><b>31/12</b> aberto até 16h</li><li><b>01/01</b> fechado</li></ul>
+        <ul class="xm-days"><li><b>23/12</b> aberto até 23h</li><li><b>24/12</b> aberto até 17h</li><li><b>25/12</b> fechado</li><li><b>31/12</b> aberto até 16h</li><li><b>01/01</b> fechado</li></ul>
         <a class="btn btn-lg" href="#agendar" data-xm-go>Agendar meu horário de Natal</a>
         <button class="xm-no" type="button">Agora não</button>
       </div>`;
