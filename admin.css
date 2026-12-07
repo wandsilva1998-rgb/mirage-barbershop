@@ -343,3 +343,9 @@ body.admin select{max-width:100%;text-overflow:ellipsis}
 .sv-list button.on small{color:var(--bronze-l)}
 .sv-list button:disabled{opacity:.4}
 .move .addon-ck{background:#fff}
+
+.strip .past:not(.on){opacity:.55}
+.dn-links{display:flex;gap:14px;justify-content:center}
+.dn-pick{position:relative;cursor:pointer}
+.dn-pick input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.dn-pick input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}

@@ -96,12 +96,16 @@
       $('#tab-agenda .kpis').before(el);
       el.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { agDate = b.dataset.d; renderAgenda(); } });
     }
+    // histórico: mostra os últimos 60 dias (ou desde a data escolhida no calendário) + 92 à frente
     const t = new Date(); t.setHours(0,0,0,0); let html = '';
-    for (let i = 0; i < 92; i++) {
-      const d = new Date(t); d.setDate(t.getDate() + i); const iso = U.iso(d);
+    const ini = new Date(t); ini.setDate(t.getDate() - 60);
+    const sel = U.parse(agDate); if (sel < ini) { ini.setTime(sel.getTime()); ini.setDate(ini.getDate() - 7); }
+    const total = Math.round((t - ini) / 864e5) + 92;
+    for (let k = 0; k < total; k++) {
+      const d = new Date(ini); d.setDate(ini.getDate() + k); const iso = U.iso(d), i = Math.round((d - t) / 864e5);
       const n = DB.bookings().filter(b => b.date === iso && b.status !== 'cancelado').length;
       const f = DB.waitlist().filter(w => w.date === iso).length;
-      html += `<button data-d="${iso}" class="${iso === agDate ? 'on' : ''} ${n ? 'has' : ''}" aria-label="${U.longDate(iso)}: ${n} agendamento(s)">
+      html += `<button data-d="${iso}" class="${iso === agDate ? 'on' : ''} ${n ? 'has' : ''} ${i < 0 ? 'past' : ''}" aria-label="${U.longDate(iso)}: ${n} agendamento(s)">
         <small>${i === 0 ? 'Hoje' : U.wd[d.getDay()]}</small><b>${d.getDate()}</b><i>${n ? n + (n > 1 ? ' clientes' : ' cliente') : '—'}</i>${f ? `<em>${f} na fila</em>` : ''}</button>`;
     }
     el.innerHTML = html;
@@ -110,6 +114,7 @@
 
   function renderAgenda() {
     renderStrip();
+    if ($('#agPick')) $('#agPick').value = agDate;
     $('#agDate').textContent = U.longDate(agDate);
     const list = DB.bookings().filter(b => b.date === agDate).sort((a, b) => a.time.localeCompare(b.time));
     const active = list.filter(b => b.status !== 'cancelado');
@@ -412,6 +417,8 @@
     const d = U.parse(agDate); d.setDate(d.getDate() + +b.dataset.shift); agDate = U.iso(d); renderAgenda();
   }));
   $('#agToday').addEventListener('click', () => { agDate = U.iso(new Date()); renderAgenda(); });
+  // calendário: pular para qualquer dia (inclusive meses atrás)
+  $('#agPick')?.addEventListener('change', e => { if (e.target.value) { agDate = e.target.value; renderAgenda(); } });
 
   /* =================== ATENDER AGORA / ENCAIXE =================== */
   const reg = { mode: 'now', plan: null, method: 'pix', seq: 0 };
